@@ -1,14 +1,13 @@
 // MapScreen.tsx
 import { View, StyleSheet, TouchableOpacity, Text, Dimensions, ActivityIndicator, StatusBar } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { useState, useEffect, useRef } from "react";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useState, useEffect, useRef, useMemo } from "react";
 import Mapbox from "@rnmapbox/maps";
 import * as Location from "expo-location";
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { useQuery } from "@tanstack/react-query";
 
 // Componentes extra
-import InmuebleScreen from "./InmuebleScreen";
 import FiltrosModal from "./FiltrosModal";
 import { obtenerInmueblesMapa } from '../services/api';
 
@@ -41,6 +40,7 @@ const getDistancia = (lat2: number, lon2: number) => {
 };
 
 export default function MapScreen({ route, navigation }: any) {
+  const insets = useSafeAreaInsets();
   const [filtrosActivos, setFiltrosActivos] = useState<any>(null);
   const [mapaListo, setMapaListo] = useState(false);
   const [modalFiltros, setModalFiltros] = useState(false);
@@ -87,7 +87,7 @@ export default function MapScreen({ route, navigation }: any) {
     });
   };
 
-  const { data: inmuebles = [], isLoading: cargando, refetch } = useQuery({
+  const { data: inmuebles = [], isLoading: cargando } = useQuery({
     queryKey: ['inmueblesMapa', filtrosActivos],
     queryFn: fetchInmueblesFn,
   });
@@ -113,6 +113,52 @@ export default function MapScreen({ route, navigation }: any) {
     setFiltrosActivos(datos);
   };
 
+  const limpiarFiltros = () => {
+    setActiveFilters(null);
+    setFiltrosActivos(null);
+  };
+
+  const centrarEnTec = () => {
+    cameraRef.current?.setCamera({
+      centerCoordinate: [TEC_ITM.longitude, TEC_ITM.latitude],
+      zoomLevel: 15,
+      animationDuration: 700,
+      animationMode: 'flyTo',
+    });
+  };
+
+  const filterSummary = useMemo(() => {
+    if (!activeFilters) return { count: 0, label: "Precio · Distancia al Tec · Servicios" };
+    let count = 0;
+    const parts: string[] = [];
+
+    if (activeFilters.precioMax && activeFilters.precioMax < 99999) {
+      count++;
+      parts.push(`Hasta $${Number(activeFilters.precioMax).toLocaleString('es-MX')}`);
+    }
+    if (activeFilters.distanciaMax && activeFilters.distanciaMax !== 5) {
+      count++;
+      parts.push(`≤ ${activeFilters.distanciaMax} km`);
+    }
+    if (activeFilters.calificacionMin && activeFilters.calificacionMin > 0) {
+      count++;
+      parts.push(`${activeFilters.calificacionMin}★+`);
+    }
+    if (activeFilters.servicios?.length > 0) {
+      count += activeFilters.servicios.length;
+      parts.push(`${activeFilters.servicios.length} serv.`);
+    }
+    if (activeFilters.restricciones?.length > 0) {
+      count += activeFilters.restricciones.length;
+      parts.push(`${activeFilters.restricciones.length} regl.`);
+    }
+
+    return {
+      count,
+      label: parts.length > 0 ? parts.join(" · ") : "Precio · Distancia al Tec · Servicios",
+    };
+  }, [activeFilters]);
+
   const abrirDetalle = (inmueble: any) => {
     AsyncStorage.getItem('token').then(token => {
         navigation.navigate("InmuebleScreen", { inmueble, token });
@@ -129,26 +175,107 @@ export default function MapScreen({ route, navigation }: any) {
   }
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
       <StatusBar barStyle={isDark ? "light-content" : "dark-content"} backgroundColor={colors.cardBackground} />
-      {/* Nuevo Header Premium con Subtítulo */}
-      <View style={[styles.header, { backgroundColor: colors.cardBackground, borderBottomColor: colors.border }]}>
-        <View>
-          <Text style={[styles.headerTitulo, { color: colors.textPrimary }]}>UniRoomie</Text>
-          <Text style={[styles.headerSubtitulo, { color: colors.textSecondary }]}>Morelia, Mich.</Text>
+
+      {/* Navbar Superior Mejorada para Estudiante */}
+      <View
+        style={[
+          styles.navbarContainer,
+          {
+            paddingTop: insets.top + 8,
+            backgroundColor: colors.cardBackground,
+            borderBottomColor: colors.border,
+          },
+        ]}
+      >
+        {/* Fila superior: Marca, ubicación y acciones rápidas */}
+        <View style={styles.navbarTopRow}>
+          <View style={styles.brandRow}>
+            <View style={[styles.brandBadge, { backgroundColor: isDark ? colors.backgroundSecondary : "#DCEEFF" }]}>
+              <MaterialCommunityIcons name="home-map-marker" size={22} color={colors.buttonMain} />
+            </View>
+            <View>
+              <Text style={[styles.headerTitulo, { color: colors.textPrimary }]}>UniRoomie</Text>
+              <View style={styles.locationRow}>
+                <MaterialCommunityIcons name="map-marker-radius" size={13} color="#3498DB" />
+                <Text style={[styles.headerSubtitulo, { color: colors.textSecondary }]}>
+                  Morelia, Mich. · Zona ITM
+                </Text>
+              </View>
+            </View>
+          </View>
+
+          <View style={styles.topRightActions}>
+            <View style={[styles.countBadge, { backgroundColor: isDark ? colors.backgroundSecondary : "#F0F7FF", borderColor: isDark ? colors.border : "#D6E8FF" }]}>
+              <View style={styles.liveDot} />
+              <Text style={[styles.countBadgeText, { color: colors.buttonMain }]}>
+                {inmuebles.length} {inmuebles.length === 1 ? "opción" : "opciones"}
+              </Text>
+            </View>
+
+            <TouchableOpacity
+              style={[styles.campusBtn, { backgroundColor: isDark ? colors.backgroundSecondary : "#EEF4FF", borderColor: isDark ? colors.border : "#DCEEFF" }]}
+              onPress={centrarEnTec}
+              activeOpacity={0.8}
+            >
+              <MaterialCommunityIcons name="school-outline" size={19} color={colors.buttonMain} />
+            </TouchableOpacity>
+          </View>
         </View>
-        
-        {/* Barra Píldora de Búsqueda/Filtro Interactiva (Estilo Airbnb) */}
-        <TouchableOpacity 
-          style={[styles.searchPill, { backgroundColor: isDark ? colors.backgroundSecondary : "#F1F5F9" }]} 
-          onPress={() => setModalFiltros(true)}
-          activeOpacity={0.85}
-        >
-          <MaterialCommunityIcons name="magnify" size={18} color={colors.textSecondary} />
-          <Text style={[styles.searchPillText, { color: colors.textSecondary }]}>Filtrar</Text>
-          <View style={[styles.dividerPill, { backgroundColor: isDark ? "#475569" : "#CBD5E1" }]} />
-          <MaterialCommunityIcons name="tune" size={18} color={colors.buttonMain} />
-        </TouchableOpacity>
+
+        {/* Barra interactiva de búsqueda y filtros */}
+        <View style={styles.searchBarRow}>
+          <TouchableOpacity
+            style={[
+              styles.searchBar,
+              {
+                backgroundColor: isDark ? colors.backgroundSecondary : "#F8FAFC",
+                borderColor: filterSummary.count > 0 ? colors.buttonMain : (isDark ? colors.border : "#E2E8F0"),
+              },
+            ]}
+            onPress={() => setModalFiltros(true)}
+            activeOpacity={0.85}
+          >
+            <View style={[styles.searchIconBox, { backgroundColor: isDark ? colors.cardBackground : "#DCEEFF" }]}>
+              <MaterialCommunityIcons name="magnify" size={18} color={colors.buttonMain} />
+            </View>
+
+            <View style={styles.searchTextContainer}>
+              <Text style={[styles.searchTitle, { color: colors.textPrimary }]} numberOfLines={1}>
+                {filterSummary.count > 0 ? "Filtros aplicados" : "Explorar alojamientos cercanos"}
+              </Text>
+              <Text
+                style={[
+                  styles.searchSubtitle,
+                  { color: filterSummary.count > 0 ? colors.buttonMain : colors.textSecondary },
+                ]}
+                numberOfLines={1}
+              >
+                {filterSummary.label}
+              </Text>
+            </View>
+
+            {filterSummary.count > 0 && (
+              <TouchableOpacity
+                onPress={limpiarFiltros}
+                style={styles.clearFiltersBtn}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              >
+                <MaterialCommunityIcons name="close-circle" size={18} color={colors.textSecondary} />
+              </TouchableOpacity>
+            )}
+
+            <View style={[styles.tuneBtn, { backgroundColor: colors.buttonMain }]}>
+              <MaterialCommunityIcons name="tune-variant" size={16} color="#FFFFFF" />
+              {filterSummary.count > 0 && (
+                <View style={styles.filterCountBadge}>
+                  <Text style={styles.filterCountText}>{filterSummary.count}</Text>
+                </View>
+              )}
+            </View>
+          </TouchableOpacity>
+        </View>
       </View>
 
       <Mapbox.MapView
@@ -183,39 +310,152 @@ export default function MapScreen({ route, navigation }: any) {
       </Mapbox.MapView>
 
       <FiltrosModal visible={modalFiltros} onClose={() => setModalFiltros(false)} onApply={filtrarInmuebles} initialFilters={activeFilters} />
-    </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  header: { 
-    flexDirection: 'row', 
-    justifyContent: 'space-between', 
-    alignItems: 'center', 
-    paddingHorizontal: 20, 
-    paddingVertical: 14, 
-    borderBottomWidth: 1, 
-    zIndex: 10 
+  navbarContainer: {
+    paddingHorizontal: 16,
+    paddingBottom: 14,
+    borderBottomLeftRadius: 24,
+    borderBottomRightRadius: 24,
+    borderBottomWidth: 1,
+    shadowColor: "#0F2C4F",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 10,
+    elevation: 6,
+    zIndex: 10,
   },
-  headerTitulo: { fontSize: 22, fontWeight: '900', letterSpacing: -0.5 },
-  headerSubtitulo: { fontSize: 11, fontWeight: '700', marginTop: 1, opacity: 0.8 },
-  searchPill: { 
-    flexDirection: 'row', 
-    alignItems: 'center', 
-    paddingVertical: 8, 
-    paddingHorizontal: 12, 
-    borderRadius: 24, 
+  navbarTopRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 12,
+  },
+  brandRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  brandBadge: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  headerTitulo: {
+    fontSize: 20,
+    fontWeight: "900",
+    letterSpacing: -0.4,
+  },
+  locationRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 3,
+    marginTop: 1,
+  },
+  headerSubtitulo: {
+    fontSize: 12,
+    fontWeight: "600",
+  },
+  topRightActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  countBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 20,
+    borderWidth: 1,
+    gap: 6,
+  },
+  liveDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+    backgroundColor: "#27AE60",
+  },
+  countBadgeText: {
+    fontSize: 12,
+    fontWeight: "700",
+  },
+  campusBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+    borderWidth: 1,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  searchBarRow: {
+    width: "100%",
+  },
+  searchBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+    borderRadius: 16,
     borderWidth: 1.5,
-    borderColor: 'rgba(0,0,0,0.06)',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 2,
-    elevation: 2,
   },
-  searchPillText: { fontSize: 13, fontWeight: '700', marginHorizontal: 6 },
-  dividerPill: { width: 1.5, height: 14, marginHorizontal: 2 },
+  searchIconBox: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  searchTextContainer: {
+    flex: 1,
+    marginHorizontal: 10,
+  },
+  searchTitle: {
+    fontSize: 13,
+    fontWeight: "700",
+  },
+  searchSubtitle: {
+    fontSize: 11,
+    fontWeight: "600",
+    marginTop: 1,
+  },
+  clearFiltersBtn: {
+    paddingHorizontal: 6,
+    paddingVertical: 4,
+  },
+  tuneBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    justifyContent: "center",
+    alignItems: "center",
+    position: "relative",
+  },
+  filterCountBadge: {
+    position: "absolute",
+    top: -5,
+    right: -5,
+    backgroundColor: "#E74C3C",
+    minWidth: 16,
+    height: 16,
+    borderRadius: 8,
+    justifyContent: "center",
+    alignItems: "center",
+    paddingHorizontal: 3,
+    borderWidth: 1.5,
+    borderColor: "#FFFFFF",
+  },
+  filterCountText: {
+    color: "#FFFFFF",
+    fontSize: 9,
+    fontWeight: "800",
+  },
   map: { flex: 1, width: '100%', height: '100%' },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   textoCarga: { marginTop: 15, fontSize: 16, fontWeight: '500' },

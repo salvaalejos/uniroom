@@ -48,10 +48,21 @@ const InmuebleScreen = ({ visible: propVisible, onClose: propOnClose, inmueble: 
         queryKey: ['permisoRenta', inmueble?.id_inmueble],
         queryFn: () => obtenerInmueble(inmueble!.id_inmueble),
         enabled: !!inmueble?.id_inmueble,
+        staleTime: 0,
+        refetchOnMount: 'always',
     })
 
     const puedeRentar = permisoData?.puede_rentar ?? inmueble?.puede_rentar ?? false
     const yaEstáRentando = permisoData?.usuario_actualmente_rentando ?? inmueble?.usuario_actualmente_rentando ?? false
+    const tieneCitaPendiente = permisoData?.tiene_cita_pendiente ?? inmueble?.tiene_cita_pendiente ?? false
+    const estadoCitaActual = permisoData?.estado_cita_actual ?? inmueble?.estado_cita_actual ?? null
+
+    const textoCitaPendiente =
+        estadoCitaActual === "ACEPTADA" || estadoCitaActual === "REAGENDADA"
+            ? "Cita ya agendada"
+            : estadoCitaActual === "REALIZADA"
+            ? "En espera de decisión"
+            : "Cita pendiente de aprobar"
 
     // Normalizar media (soporta tanto formato de MapScreen como objeto crudo del backend)
     const mediaList: any[] = inmueble?.media
@@ -352,6 +363,11 @@ const InmuebleScreen = ({ visible: propVisible, onClose: propOnClose, inmueble: 
                         <MaterialCommunityIcons name="key" size={18} color="#fff"/>
                         <Text style={styles.btnContactoTexto}>Rentar</Text>
                     </TouchableOpacity>
+                ) : tieneCitaPendiente ? (
+                    <View style={[styles.btnRentarDisabled, { backgroundColor: isDark ? colors.backgroundSecondary : "#EEF4FF" }]}>
+                        <MaterialCommunityIcons name="clock-outline" size={18} color="#7F8C8D"/>
+                        <Text style={[styles.btnRentarDisabledTexto, { color: colors.textSecondary }]}>{textoCitaPendiente}</Text>
+                    </View>
                 ) : (
                     <TouchableOpacity
                         style={[styles.btnContacto, { backgroundColor: colors.buttonMain }]}

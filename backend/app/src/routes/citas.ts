@@ -31,6 +31,36 @@ export const citasRoutes = new Elysia({ prefix: "/citas" })
         set.status = 404;
         return { error: "Propiedad no encontrada" };
       }
+
+      // Validar que el estudiante no tenga ya una cita pendiente o activa para este inmueble
+      const citaExistente = await db.cita.findFirst({
+        where: {
+          id_inmueble: inmueble.id_inmueble,
+          id_estudiante: user.id_usuario,
+          estado: {
+            in: ["PENDIENTE", "ACEPTADA", "REAGENDADA", "REALIZADA"],
+          },
+        },
+        orderBy: { creado_en: "desc" },
+      });
+
+      if (citaExistente) {
+        set.status = 400;
+        if (citaExistente.estado === "PENDIENTE") {
+          return {
+            error: "Ya tienes una solicitud de cita pendiente de aprobar o rechazar para este inmueble.",
+          };
+        }
+        if (citaExistente.estado === "ACEPTADA" || citaExistente.estado === "REAGENDADA") {
+          return {
+            error: "Ya tienes una cita aprobada y programada para este inmueble.",
+          };
+        }
+        return {
+          error: "Ya realizaste una visita a este inmueble y está pendiente la decisión del arrendador.",
+        };
+      }
+
       const fecha = new Date(fecha_hora);
       if (isNaN(fecha.getTime())) {
         set.status = 400;

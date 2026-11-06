@@ -45,7 +45,9 @@ export default function EditProfileScreen({ navigation, route }: any) {
     const [modalVisible, setModalVisible] = useState(false);
     const [modalConfig, setModalConfig] = useState({ title: '', message: '', isEmailChange: false });
     const { colors, isDark } = useTheme();
-    const [mpLinked, setMpLinked] = useState(!!userToEdit?.mp_vendedor_id);
+    const [mpLinked, setMpLinked] = useState(
+        !!userToEdit?.mp_vendedor_id && !String(userToEdit?.mp_vendedor_id).startsWith('SIM_')
+    );
     const [linkingMP, setLinkingMP] = useState(false);
     const queryClient = useQueryClient();
 
@@ -66,14 +68,10 @@ export default function EditProfileScreen({ navigation, route }: any) {
                 headers: { 'Authorization': `Bearer ${authToken}` }
             });
             const data = await response.json();
-            if (data.simulated) {
-                setMpLinked(true);
-                queryClient.invalidateQueries({ queryKey: ['profile', userToEdit?.id_usuario] });
-                Alert.alert('¡Cuenta Vinculada!', `Tu cuenta simulada de Mercado Pago (${data.mp_vendedor_id}) se ha vinculado exitosamente.`);
-            } else if (data.url) {
+            if (data.url) {
                 await Linking.openURL(data.url);
             } else {
-                Alert.alert('Error', 'No se pudo obtener la URL de vinculación.');
+                Alert.alert('Error', 'No se pudo obtener la URL de vinculación de Mercado Pago.');
             }
         } catch (error) {
             Alert.alert('Error', 'No se pudo conectar con el servidor.');

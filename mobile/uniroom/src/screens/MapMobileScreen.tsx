@@ -1,4 +1,4 @@
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import Mapbox from "@rnmapbox/maps";
 import * as Location from "expo-location";
 import React, { useCallback, useEffect, useRef, useState } from "react";
@@ -13,7 +13,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { getRouteWithTraffic } from "../services/MapboxService";
 import {
   TRANSPORT_ROUTES,
@@ -22,7 +22,9 @@ import {
 import { useTheme } from '../context/ThemeContext';
 
 const MAPBOX_TOKEN = process.env.EXPO_PUBLIC_MAPBOX_TOKEN;
-Mapbox.setAccessToken(MAPBOX_TOKEN);
+if (MAPBOX_TOKEN) {
+  Mapbox.setAccessToken(MAPBOX_TOKEN);
+}
 
 const TEC_ITM = {
   latitude: 19.721869,
@@ -37,6 +39,7 @@ const DISTANCE_NEAR_SCHOOL = 50;
 const DISTANCE_VERY_CLOSE = 200;
 
 export default function MapScreen() {
+  const insets = useSafeAreaInsets();
   const [activeRoutes, setActiveRoutes] = useState<TransportRoute[]>([]);
   const [routesCoords, setRoutesCoords] = useState<{ [key: number]: number[][] }>({});
   const [routesTime, setRoutesTime] = useState<{ [key: number]: number }>({});
@@ -246,6 +249,16 @@ export default function MapScreen() {
     return null;
   };
 
+  const schoolDistanceLabel = distanceToSchool
+    ? distanceToSchool >= 1000
+      ? "A " + (distanceToSchool / 1000).toFixed(1) + " km del ITM"
+      : "A " + distanceToSchool + " m del ITM"
+    : "Hacia el Tec de Morelia";
+
+  const routesStatusLabel = activeRoutes.length > 0
+    ? activeRoutes.length + (activeRoutes.length === 1 ? " activa" : " activas")
+    : allRoutes.length + " rutas";
+
   if (isLoading) {
     return (
       <View style={[styles.loadingContainer, { backgroundColor: colors.background }]}>
@@ -256,13 +269,62 @@ export default function MapScreen() {
   }
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
       <StatusBar barStyle={isDark ? "light-content" : "dark-content"} backgroundColor={colors.cardBackground} />
       
-      {/* Nuevo Header de Rutas Cercanas */}
-      <View style={[styles.header, { backgroundColor: colors.cardBackground, borderBottomColor: colors.border }]}>
-        <Text style={[styles.headerTitulo, { color: colors.textPrimary }]}>Rutas de Transporte</Text>
-        <Text style={[styles.headerSubtitulo, { color: colors.textSecondary }]}>Cercanas a tu escuela</Text>
+      {/* Navbar Superior de Rutas Cercanas */}
+      <View
+        style={[
+          styles.header,
+          {
+            paddingTop: insets.top + 8,
+            backgroundColor: colors.cardBackground,
+            borderBottomColor: colors.border,
+          },
+        ]}
+      >
+        <View style={styles.headerTopRow}>
+          <View style={styles.brandRow}>
+            <View style={[styles.brandBadge, { backgroundColor: isDark ? colors.backgroundSecondary : "#DCEEFF" }]}>
+              <MaterialCommunityIcons name="bus-marker" size={22} color={colors.buttonMain} />
+            </View>
+            <View>
+              <Text style={[styles.headerTitulo, { color: colors.textPrimary }]}>Rutas de Transporte</Text>
+              <View style={styles.subtitleRow}>
+                <MaterialCommunityIcons name="school-outline" size={13} color="#3498DB" />
+                <Text style={[styles.headerSubtitulo, { color: colors.textSecondary }]}>
+                  {schoolDistanceLabel}
+                </Text>
+              </View>
+            </View>
+          </View>
+
+          <TouchableOpacity
+            style={[
+              styles.routesStatusPill,
+              {
+                backgroundColor: activeRoutes.length > 0 ? colors.buttonMain : (isDark ? colors.backgroundSecondary : "#F0F7FF"),
+                borderColor: activeRoutes.length > 0 ? colors.buttonMain : (isDark ? colors.border : "#D6E8FF"),
+              },
+            ]}
+            onPress={() => setShowRoutes(!showRoutes)}
+            activeOpacity={0.85}
+          >
+            <Ionicons
+              name={activeRoutes.length > 0 ? "navigate-circle" : "bus-outline"}
+              size={16}
+              color={activeRoutes.length > 0 ? "#FFFFFF" : colors.buttonMain}
+            />
+            <Text
+              style={[
+                styles.routesStatusText,
+                { color: activeRoutes.length > 0 ? "#FFFFFF" : colors.buttonMain },
+              ]}
+            >
+              {routesStatusLabel}
+            </Text>
+          </TouchableOpacity>
+        </View>
       </View>
       
       <Mapbox.MapView
@@ -419,20 +481,63 @@ export default function MapScreen() {
           />
         </View>
       )}
-    </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
   header: { 
-    paddingHorizontal: 20, 
-    paddingVertical: 14, 
+    paddingHorizontal: 16, 
+    paddingBottom: 14, 
+    borderBottomLeftRadius: 24,
+    borderBottomRightRadius: 24,
     borderBottomWidth: 1,
+    shadowColor: "#0F2C4F",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 10,
+    elevation: 6,
     zIndex: 10 
   },
-  headerTitulo: { fontSize: 20, fontWeight: '800' },
-  headerSubtitulo: { fontSize: 12, marginTop: 2, fontWeight: '600', opacity: 0.8 },
+  headerTopRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  brandRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  brandBadge: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  headerTitulo: { fontSize: 19, fontWeight: '900', letterSpacing: -0.3 },
+  subtitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    marginTop: 1,
+  },
+  headerSubtitulo: { fontSize: 12, fontWeight: '600' },
+  routesStatusPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 20,
+    borderWidth: 1,
+    gap: 6,
+  },
+  routesStatusText: {
+    fontSize: 12,
+    fontWeight: "700",
+  },
   map: { flex: 1 },
   loadingContainer: { flex: 1, justifyContent: "center", alignItems: "center" },
   loadingText: { marginTop: 16, fontSize: 18, fontWeight: "600" },

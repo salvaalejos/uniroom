@@ -47,23 +47,14 @@ export const usersRoutes = new Elysia({ prefix: "/users" })
     });
     return users;
   })
-  // ── OAuth: Generar URL de vinculación de Mercado Pago (Simulado localmente) ──
-  .get("/oauth/url", async ({ authenticatedUser, headers }) => {
-    const simVendedorId = `SIM_MP_${authenticatedUser.id_usuario.slice(0, 8).toUpperCase()}`;
-    await db.usuario.update({
-      where: { id_usuario: authenticatedUser.id_usuario },
-      data: {
-        mp_access_token: `SIM_APP_USR_${authenticatedUser.id_usuario}`,
-        mp_refresh_token: `SIM_TG_${authenticatedUser.id_usuario}`,
-        mp_public_key: `SIM_PUB_${authenticatedUser.id_usuario}`,
-        mp_vendedor_id: simVendedorId,
-      },
-    });
-    const host = headers.host || "192.168.100.97:3000";
-    const url = `http://${host}/users/oauth/callback?code=SIMULATED_CODE&state=${authenticatedUser.id_usuario}`;
-    return { url, simulated: true, mp_vendedor_id: simVendedorId };
+  // ── OAuth: Generar URL de vinculación de Mercado Pago ──
+  .get("/oauth/url", async ({ authenticatedUser }) => {
+    const clientId = process.env.MP_APP_ID || "";
+    const redirectUri = process.env.MP_REDIRECT_URI || "";
+    const url = `https://auth.mercadopago.com/authorization?client_id=${clientId}&response_type=code&platform_id=mp&state=${authenticatedUser.id_usuario}&redirect_uri=${encodeURIComponent(redirectUri)}`;
+    return { url };
   })
-  // ── OAuth: Callback de Mercado Pago (Simulado localmente) ──
+  // ── OAuth: Callback de Mercado Pago ──
   .get("/oauth/callback", async ({ query, set }) => {
     const { code, state } = query as { code?: string; state?: string };
     if (!code || !state) {
@@ -71,15 +62,37 @@ export const usersRoutes = new Elysia({ prefix: "/users" })
       return "Faltan parámetros de autorización.";
     }
 
+    const clientId = process.env.MP_APP_ID || "";
+    const clientSecret = process.env.MP_CLIENT_SECRET || "";
+    const redirectUri = process.env.MP_REDIRECT_URI || "";
+
     try {
-      const simVendedorId = `SIM_MP_${state.slice(0, 8).toUpperCase()}`;
+      const response = await fetch("https://api.mercadopago.com/oauth/token", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
+        body: new URLSearchParams({
+          client_id: clientId,
+          client_secret: clientSecret,
+          grant_type: "authorization_code",
+          code,
+          redirect_uri: redirectUri,
+        }).toString(),
+      });
+
+      const data = await response.json();
+      if (!response.ok) {
+        console.error("Error OAuth MP:", data);
+        set.status = 400;
+        return "Error al vincular cuenta de Mercado Pago.";
+      }
+
       await db.usuario.update({
         where: { id_usuario: state },
         data: {
-          mp_access_token: `SIM_APP_USR_${state}`,
-          mp_refresh_token: `SIM_TG_${state}`,
-          mp_public_key: `SIM_PUB_${state}`,
-          mp_vendedor_id: simVendedorId,
+          mp_access_token: data.access_token,
+          mp_refresh_token: data.refresh_token,
+          mp_public_key: data.public_key,
+          mp_vendedor_id: String(data.user_id),
         },
       });
 
@@ -87,8 +100,8 @@ export const usersRoutes = new Elysia({ prefix: "/users" })
       return new Response(
         `<html><body style="font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;background:#DCEEFF">
           <div style="text-align:center;padding:40px;background:#fff;border-radius:16px;box-shadow:0 4px 20px rgba(0,0,0,.1)">
-            <h1 style="color:#205EA6">✅ ¡Cuenta vinculada (Modo Local)!</h1>
-            <p style="color:#0F2C4F">Tu cuenta simulada de Mercado Pago (${simVendedorId}) ha sido vinculada. Ya puedes cerrar esta ventana y regresar a UniRoom.</p>
+            <h1 style="color:#205EA6">✅ ¡Cuenta vinculada!</h1>
+            <p style="color:#0F2C4F">Tu cuenta de Mercado Pago ha sido vinculada exitosamente. Ya puedes cerrar esta ventana y regresar a UniRoom.</p>
           </div>
         </body></html>`,
         { headers: { "Content-Type": "text/html; charset=utf-8" } }

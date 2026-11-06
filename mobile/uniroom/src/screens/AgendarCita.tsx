@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { useTheme } from "../context/ThemeContext"
 import { API_BASE_URL as API_URL } from "../config"
 import Constants from 'expo-constants'
+import { useQueryClient } from "@tanstack/react-query"
 
 // ─ Utilidades de formato ─
 const formatFechaLarga = (f: string) =>
@@ -33,6 +34,7 @@ const AgendarCita = ({ navigation, route }: any): React.ReactElement => {
 
     const insets = useSafeAreaInsets()
     const { colors, isDark } = useTheme()
+    const queryClient = useQueryClient()
     const { inmueble, token } = route.params || {}
     const [fechaSeleccionada, setFechaSeleccionada] = useState<string | null>(null)
     const [horaSeleccionada, setHoraSeleccionada] = useState<string | null>(null)
@@ -41,10 +43,10 @@ const AgendarCita = ({ navigation, route }: any): React.ReactElement => {
     const [enviando, setEnviando] = useState(false)
     const [showExito, setShowExito] = useState(false)
     const [modalVisible, setModalVisible] = useState(false)
+    const [tieneCitaPendiente, setTieneCitaPendiente] = useState<boolean>(!!inmueble?.tiene_cita_pendiente)
+    const [estadoCitaActual, setEstadoCitaActual] = useState<string | null>(inmueble?.estado_cita_actual || null)
 
-
-
-    // Cargar disponibilidad real del inmueble
+    // Cargar disponibilidad real del inmueble y estado de cita
     useEffect(() => {
         const fetchDisponibilidad = async () => {
             if (!inmueble?.id_inmueble) return;
@@ -61,6 +63,10 @@ const AgendarCita = ({ navigation, route }: any): React.ReactElement => {
                     });
                     setDisponibilidad(dispMap);
                 }
+                if (typeof data.tiene_cita_pendiente === "boolean") {
+                    setTieneCitaPendiente(data.tiene_cita_pendiente);
+                    setEstadoCitaActual(data.estado_cita_actual || null);
+                }
             } catch (error) {
                 console.error("Error al cargar disponibilidad:", error);
                 Alert.alert("Error", "No se pudo cargar la disponibilidad del inmueble.");
@@ -73,6 +79,14 @@ const AgendarCita = ({ navigation, route }: any): React.ReactElement => {
 
     const handleConfirmarCita = async () => {
         if (!fechaSeleccionada || !horaSeleccionada) return;
+        if (tieneCitaPendiente) {
+            setModalVisible(false);
+            Alert.alert(
+                "Solicitud existente",
+                "Ya tienes una solicitud de cita pendiente o activa para este inmueble."
+            );
+            return;
+        }
         
         setEnviando(true);
         try {
@@ -92,10 +106,16 @@ const AgendarCita = ({ navigation, route }: any): React.ReactElement => {
             const data = await resp.json();
             if (!resp.ok) throw new Error(data.error || "Error al agendar la cita");
 
+            setTieneCitaPendiente(true);
+            setEstadoCitaActual("PENDIENTE");
+            queryClient.invalidateQueries({ queryKey: ['permisoRenta', inmueble.id_inmueble] });
+            queryClient.invalidateQueries({ queryKey: ['inmueblesMapa'] });
+
             setModalVisible(false);
             setShowExito(true);
         } catch (error: any) {
-            Alert.alert("Error", error.message);
+            setModalVisible(false);
+            Alert.alert("No se pudo agendar", error.message);
         } finally {
             setEnviando(false);
         }
@@ -158,11 +178,19 @@ const AgendarCita = ({ navigation, route }: any): React.ReactElement => {
 
                 {/* Hint superior */}
                 <View style={styles.hintContainer}>
-                    <MaterialCommunityIcons name="calendar-search" size={15} color={colors.buttonMain} />
-                    <Text style={[styles.hint, { color: colors.buttonMain }]}>
-                        {loading ? "Cargando disponibilidad..." : !fechaSeleccionada
+                    <MaterialCommunityIcons name={tieneCitaPendiente ? "clock-alert-outline" : "calendar-search"} size={15} color={tieneCitaPendiente ? "#F39C12" : colors.buttonMain} />
+                    <Text style={[styles.hint, { color: tieneCitaPendiente ? "#F39C12" : colors.buttonMain }]}>
+                        {loading
+                            ? "Cargando disponibilidad..."
+                            : tieneCitaPendiente
+                            ? (estadoCitaActual === "ACEPTADA" || estadoCitaActual === "REAGENDADA"
+                                ? "Ya tienes una cita aprobada y programada para este inmueble"
+                                : "Ya tienes una solicitud de cita pendiente de aprobar o rechazar")
+                            : !fechaSeleccionada
                             ? "Toca un día disponible para visitarlo"
-                            : !horaSeleccionada ? "Ahora selecciona una hora" : "¡Todo listo para tu visita!"}
+                            : !horaSeleccionada
+                            ? "Ahora selecciona una hora"
+                            : "¡Todo listo para tu visita!"}
                     </Text>
                 </View>
 
@@ -246,9 +274,31 @@ const AgendarCita = ({ navigation, route }: any): React.ReactElement => {
                 )}
 
                 {listo && (
-                    <TouchableOpacity style={[styles.btnConfirmar, { backgroundColor: colors.cardBackground, borderColor: colors.buttonMain }]} onPress={() => setModalVisible(true)}>
-                        <MaterialCommunityIcons name="calendar-check" size={18} color={colors.buttonMain} />
-                        <Text style={[styles.btnConfirmarTexto, { color: colors.buttonMain }]}>Confirmar visita</Text>
+                    <TouchableOpacity
+                        style={[
+                            styles.btnConfirmar,
+                            { backgroundColor: colors.cardBackground, borderColor: tieneCitaPendiente ? colors.border : colors.buttonMain },
+                            tieneCitaPendiente && { opacity: 0.6 },
+                        ]}
+                        onPress={() => {
+                            if (tieneCitaPendiente) {
+                                Alert.alert(
+                                    "Solicitud pendiente",
+                                    "Ya tienes una solicitud de cita pendiente de aprobar o rechazar para este inmueble."
+                                );
+                                return;
+                            }
+                            setModalVisible(true);
+                        }}
+                    >
+                        <MaterialCommunityIcons
+                            name={tieneCitaPendiente ? "clock-outline" : "calendar-check"}
+                            size={18}
+                            color={tieneCitaPendiente ? colors.textSecondary : colors.buttonMain}
+                        />
+                        <Text style={[styles.btnConfirmarTexto, { color: tieneCitaPendiente ? colors.textSecondary : colors.buttonMain }]}>
+                            {tieneCitaPendiente ? "Solicitud de cita pendiente" : "Confirmar visita"}
+                        </Text>
                     </TouchableOpacity>
                 )}
 

@@ -1,89 +1,54 @@
 import { Elysia, t } from "elysia";
 import { db } from "../db";
+import { MercadoPagoConfig, Payment, Customer, CustomerCard } from "mercadopago";
 import { emitToUser } from "../ws-server";
 import { authPlugin } from "../middlewares/auth";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "fs";
 
-const CARDS_FILE = "./uploads/simulated_cards.json";
+// Inicializar cliente de MP (se usa una variable de entorno para el token)
+const client = new MercadoPagoConfig({
+  accessToken:
+    process.env.MP_ACCESS_TOKEN ||
+    "TEST-0000000000000000-000000-00000000000000000000000000000000-000000000",
+});
+const paymentClient = new Payment(client);
+const customerClient = new Customer(client);
+const customerCardClient = new CustomerCard(client);
 
-interface SimulatedCard {
-  id: string;
-  customer_id: string;
-  user_id: string;
-  last_four_digits: string;
-  expiration_month: number;
-  expiration_year: number;
-  cardholder: { name: string };
-  payment_method: { id: string; name: string };
-  issuer: { id: string; name: string };
-}
+async function processMercadoPagoRentalPayment(body: any, user: any, set: any) {
+  let customerId =
+    user.mp_customer_id && !String(user.mp_customer_id).startsWith("sim_")
+      ? user.mp_customer_id
+      : null;
 
-function loadCards(): SimulatedCard[] {
-  try {
-    if (!existsSync("./uploads")) mkdirSync("./uploads", { recursive: true });
-    if (!existsSync(CARDS_FILE)) return [];
-    return JSON.parse(readFileSync(CARDS_FILE, "utf-8"));
-  } catch {
-    return [];
-  }
-}
-
-function saveCards(cards: SimulatedCard[]) {
-  try {
-    if (!existsSync("./uploads")) mkdirSync("./uploads", { recursive: true });
-    writeFileSync(CARDS_FILE, JSON.stringify(cards, null, 2), "utf-8");
-  } catch (e) {
-    console.error("Error guardando tarjetas simuladas:", e);
-  }
-}
-
-function upsertSimulatedCard(user: any, body: any, customerId: string) {
-  const cards = loadCards();
-  const last4 =
-    body.last_four_digits ||
-    (body.card_number ? String(body.card_number).replace(/\s/g, "").slice(-4) : null) ||
-    "4242";
-  const exists = cards.find(
-    (c) => c.user_id === user.id_usuario && c.last_four_digits === last4
-  );
-  if (!exists) {
-    const newCard: SimulatedCard = {
-      id: `sim_card_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-      customer_id: customerId,
-      user_id: user.id_usuario,
-      last_four_digits: last4,
-      expiration_month: Number(body.expiration_month) || 12,
-      expiration_year: Number(body.expiration_year) || 2029,
-      cardholder: {
-        name: body.cardholder_name || `${user.nombre} ${user.apellidos}`.toUpperCase(),
-      },
-      payment_method: {
-        id: body.payment_method_id || "visa",
-        name: (body.payment_method_id || "visa").toUpperCase(),
-      },
-      issuer: {
-        id: body.issuer_id || "sim_issuer",
-        name: "Banco Simulado Local",
-      },
-    };
-    cards.push(newCard);
-    saveCards(cards);
-    console.log(`✅ [Simulación Local] Tarjeta guardada (${last4}) para usuario ${user.id_usuario}`);
-  }
-}
-
-async function handleSimulatedPayment(body: any, user: any, set: any) {
-  let customerId = user.mp_customer_id;
-
+  // Si el usuario quiere guardar la tarjeta, creamos/usamos un customer en Mercado Pago
   if (body.saveCard) {
     if (!customerId) {
-      customerId = `sim_cust_${user.id_usuario.slice(0, 8)}`;
+      const newCustomer = await customerClient.create({
+        body: {
+          email: user.email,
+          first_name: user.nombre,
+          last_name: user.apellidos,
+        },
+      });
+      customerId = newCustomer.id || null;
       await db.usuario.update({
         where: { id_usuario: user.id_usuario },
         data: { mp_customer_id: customerId },
       });
     }
-    upsertSimulatedCard(user, body, customerId);
+
+    // Guardar la tarjeta ANTES del pago (el token aún no se ha consumido)
+    if (customerId && body.token) {
+      try {
+        await customerCardClient.create({
+          customerId,
+          body: { token: body.token },
+        });
+        console.log(`✅ [MercadoPago] Tarjeta guardada para customer ${customerId}`);
+      } catch (e: any) {
+        console.log("Aviso al guardar tarjeta en MP (puede que ya exista):", e?.message || e);
+      }
+    }
   }
 
   const idInmueble = body.id_inmueble;
@@ -108,41 +73,57 @@ async function handleSimulatedPayment(body: any, user: any, set: any) {
     return { error: "Precio del inmueble inválido" };
   }
 
-  const comision = Math.round(montoRenta * 0.02 * 100) / 100;
+  const comision = Math.round(montoRenta * 0.02 * 100) / 100; // 2% redondeado a centavos
   const montoArrendador = montoRenta - comision;
 
-  // Asegurar que el arrendador tenga credenciales simuladas en modo local
-  if (!inmueble.arrendador.mp_access_token) {
-    const simVendedorId = `SIM_MP_${inmueble.arrendador.id_usuario.slice(0, 8).toUpperCase()}`;
-    await db.usuario.update({
-      where: { id_usuario: inmueble.arrendador.id_usuario },
-      data: {
-        mp_access_token: `SIM_APP_USR_${inmueble.arrendador.id_usuario}`,
-        mp_refresh_token: `SIM_TG_${inmueble.arrendador.id_usuario}`,
-        mp_public_key: `SIM_PUB_${inmueble.arrendador.id_usuario}`,
-        mp_vendedor_id: simVendedorId,
+  const hasValidLandlordToken =
+    !!inmueble.arrendador.mp_access_token &&
+    !inmueble.arrendador.mp_access_token.startsWith("SIM_");
+
+  const activePaymentClient = hasValidLandlordToken
+    ? new Payment(new MercadoPagoConfig({ accessToken: inmueble.arrendador.mp_access_token! }))
+    : paymentClient;
+
+  const paymentData: any = {
+    body: {
+      transaction_amount: montoRenta,
+      description: `Pago de Renta: ${inmueble.titulo}`,
+      payment_method_id: body.payment_method_id,
+      payer: {
+        email: user.email,
       },
-    });
+      installments: body.installments || 1,
+      token: body.token,
+      ...(hasValidLandlordToken ? { application_fee: comision } : {}),
+    },
+  };
+
+  if (body.issuer_id && body.issuer_id !== "sim_issuer") {
+    paymentData.body.issuer_id = body.issuer_id;
   }
 
-  const simPaymentId = `sim_pay_${Date.now()}`;
-  const simStatus = "approved";
-
+  const result = await activePaymentClient.create(paymentData);
   console.log(
-    `✅ [Pago Simulado Local] ID=${simPaymentId} | Estado=${simStatus} | Monto=$${montoRenta} | Comisión=$${comision} | Inmueble=${inmueble.id_inmueble}`
+    `✅ [MercadoPago] Pago procesado: ID=${result.id} | Estado=${result.status} | Monto=$${montoRenta} | Comisión=$${comision}`
   );
 
+  if (result.status === "rejected") {
+    set.status = 400;
+    return { error: "El pago fue rechazado por Mercado Pago", detail: result.status_detail };
+  }
+
+  // Crear la transacción en la base de datos
   await db.transaccion.create({
     data: {
       monto: montoRenta,
-      estado: simStatus,
-      payment_id: simPaymentId,
+      estado: result.status || "pending",
+      payment_id: result.id?.toString(),
       descripcion: `Pago de Renta: ${inmueble.titulo}`,
       id_usuario: user.id_usuario,
       id_inmueble: inmueble.id_inmueble,
       id_receptor: inmueble.id_arrendador,
       comision_plataforma: comision,
-      estado_pago_arrendador: "TRANSFERIDO",
+      estado_pago_arrendador: result.status === "approved" ? "TRANSFERIDO" : "PENDIENTE",
     },
   });
 
@@ -168,7 +149,7 @@ async function handleSimulatedPayment(body: any, user: any, set: any) {
       data: {
         usuario_id: inmueble.id_arrendador,
         titulo: "¡Renta Pagada!",
-        mensaje: `${user.nombre} ${user.apellidos} ha pagado la renta de ${inmueble.titulo}. Ya tienes $${montoArrendador.toFixed(2)} MXN en tu cuenta (Simulado Local).`,
+        mensaje: `${user.nombre} ${user.apellidos} ha pagado la renta de ${inmueble.titulo}. Ya tienes $${montoArrendador.toFixed(2)} MXN en tu cuenta de Mercado Pago.`,
         tipo: "renta_confirmada",
         remitente_nombre: `${user.nombre} ${user.apellidos}`,
         remitente_id: user.id_usuario,
@@ -193,17 +174,37 @@ async function handleSimulatedPayment(body: any, user: any, set: any) {
   });
 
   return {
-    status: simStatus,
-    id: simPaymentId,
-    message: "Pago de renta procesado exitosamente (Simulado Local)",
-    payout_status: "TRANSFERIDO",
+    status: result.status,
+    id: result.id,
+    message: "Pago de renta procesado exitosamente",
+    payout_status: result.status === "approved" ? "TRANSFERIDO" : "PENDIENTE",
   };
 }
 
 export const paymentRoutes = new Elysia({ prefix: "/payments" })
-  .post("/webhook", async ({ body }) => {
-    console.log("[Webhook Simulado] Recibido:", body);
-    return { received: true };
+  .post("/webhook", async ({ body, set }) => {
+    try {
+      console.log("Webhook recibido:", body);
+      const action = (body as any)?.action || (body as any)?.type;
+      const dataId = (body as any)?.data?.id;
+
+      if ((action === "payment.created" || action === "payment.updated") && dataId) {
+        const paymentInfo = await paymentClient.get({ id: dataId });
+
+        if (paymentInfo && paymentInfo.status) {
+          await db.transaccion.updateMany({
+            where: { payment_id: dataId.toString() },
+            data: { estado: paymentInfo.status },
+          });
+          console.log(`Transacción ${dataId} actualizada a ${paymentInfo.status}`);
+        }
+      }
+      return { received: true };
+    } catch (e) {
+      console.error("Error procesando webhook:", e);
+      set.status = 500;
+      return { error: "Webhook failed" };
+    }
   })
   .use(authPlugin)
   .derive(({ authenticatedUser, set }) => {
@@ -221,9 +222,9 @@ export const paymentRoutes = new Elysia({ prefix: "/payments" })
     "/process",
     async ({ body, user, set }) => {
       try {
-        return await handleSimulatedPayment(body, user, set);
+        return await processMercadoPagoRentalPayment(body, user, set);
       } catch (error: any) {
-        console.error("Error procesando pago:", error);
+        console.error("Error procesando pago con Mercado Pago:", error);
         set.status = 500;
         return { error: "Error interno al procesar el pago", details: error.message };
       }
@@ -236,33 +237,35 @@ export const paymentRoutes = new Elysia({ prefix: "/payments" })
         id_inmueble: t.Number(),
         installments: t.Optional(t.Number()),
         saveCard: t.Optional(t.Boolean()),
-        last_four_digits: t.Optional(t.String()),
-        cardholder_name: t.Optional(t.String()),
-        expiration_month: t.Optional(t.Any()),
-        expiration_year: t.Optional(t.Any()),
       }),
     }
   )
   .get("/cards", async ({ user }) => {
     try {
-      const allCards = loadCards();
-      const userCards = allCards.filter((c) => c.user_id === user.id_usuario);
-      return { cards: userCards };
+      if (!user.mp_customer_id || String(user.mp_customer_id).startsWith("sim_")) {
+        return { cards: [] };
+      }
+      const cards = await customerCardClient.list({ customerId: user.mp_customer_id });
+      return { cards: cards || [] };
     } catch (error) {
-      console.error("Error obteniendo tarjetas:", error);
+      console.error("Error obteniendo tarjetas de MP:", error);
       return { cards: [] };
     }
   })
-  .delete("/cards/:cardId", async ({ params: { cardId }, user }) => {
+  .delete("/cards/:cardId", async ({ params: { cardId }, user, set }) => {
     try {
-      const allCards = loadCards();
-      const filtered = allCards.filter(
-        (c) => !(c.id === cardId && c.user_id === user.id_usuario)
-      );
-      saveCards(filtered);
+      if (!user.mp_customer_id || String(user.mp_customer_id).startsWith("sim_")) {
+        set.status = 400;
+        return { error: "No tienes tarjetas guardadas" };
+      }
+      await customerCardClient.remove({
+        customerId: user.mp_customer_id,
+        cardId: cardId,
+      });
       return { message: "Tarjeta eliminada correctamente" };
     } catch (error) {
-      console.error("Error eliminando tarjeta:", error);
+      console.error("Error eliminando tarjeta de MP:", error);
+      set.status = 500;
       return { error: "No se pudo eliminar la tarjeta" };
     }
   })
@@ -291,9 +294,9 @@ export const paymentRoutes = new Elysia({ prefix: "/payments" })
     "/process-renta",
     async ({ body, user, set }) => {
       try {
-        return await handleSimulatedPayment(body, user, set);
+        return await processMercadoPagoRentalPayment(body, user, set);
       } catch (error: any) {
-        console.error("Error procesando pago de renta:", error);
+        console.error("Error procesando pago de renta con Mercado Pago:", error);
         set.status = 500;
         return { error: "Error interno al procesar el pago de renta", details: error.message };
       }
@@ -306,10 +309,6 @@ export const paymentRoutes = new Elysia({ prefix: "/payments" })
         issuer_id: t.Optional(t.String()),
         installments: t.Optional(t.Number()),
         saveCard: t.Optional(t.Boolean()),
-        last_four_digits: t.Optional(t.String()),
-        cardholder_name: t.Optional(t.String()),
-        expiration_month: t.Optional(t.Any()),
-        expiration_year: t.Optional(t.Any()),
       }),
     }
   );

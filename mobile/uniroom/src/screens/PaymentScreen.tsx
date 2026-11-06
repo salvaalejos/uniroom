@@ -15,6 +15,8 @@ import {
     validarNombreCompletoCliente,
 } from '../utils/validation';
 
+const MP_PUBLIC_KEY = process.env.EXPO_PUBLIC_MP_PUBLIC_KEY || "TEST-PUBLIC-KEY-REEMPLAZAR";
+
 type PaymentFieldErrors = {
     cardNumber?: string;
     expiration?: string;
@@ -231,30 +233,56 @@ export default function PaymentScreen({ navigation, route }: any) {
             let cardToken: string;
             let paymentMethodId: string;
             let issuerId: string | undefined;
-            let lastFourDigits: string | undefined;
-            let expMonth: number | undefined;
-            let expYear: number | undefined;
 
             if (useNewCard) {
-                const cleanDigits = cardNumber.replace(/\D/g, '');
-                const parts = expiration.split('/');
-                expMonth = parseInt(parts[0] || '12', 10) || 12;
-                expYear = parseInt("20" + (parts[1] || '29'), 10) || 2029;
-                lastFourDigits = cleanDigits.slice(-4);
-                cardToken = `sim_tok_new_${Date.now()}`;
+                // 1. Obtener Token de la tarjeta nueva desde Mercado Pago
+                const expirationMonth = expiration.split('/')[0];
+                const expirationYear = "20" + expiration.split('/')[1];
+
+                const tokenResponse = await fetch(`https://api.mercadopago.com/v1/card_tokens?public_key=${MP_PUBLIC_KEY}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        card_number: cardNumber.replace(/\s/g, ''),
+                        expiration_month: parseInt(expirationMonth, 10),
+                        expiration_year: parseInt(expirationYear, 10),
+                        security_code: cvc,
+                        cardholder: { name: cardholderName.trim() }
+                    })
+                });
+
+                const tokenData = await tokenResponse.json();
+                if (!tokenResponse.ok) {
+                    throw new Error(tokenData.message || "Error validando la tarjeta con Mercado Pago. Revisa los datos.");
+                }
+
+                cardToken = tokenData.id;
                 paymentMethodId = getPaymentMethodId(cardNumber);
-                issuerId = "sim_issuer";
+                issuerId = tokenData.issuer_id ? String(tokenData.issuer_id) : undefined;
             } else {
-                cardToken = `sim_tok_saved_${selectedCard!.id}_${Date.now()}`;
+                // Usar tarjeta guardada: generar token desde la tarjeta guardada en Mercado Pago
+                const tokenResponse = await fetch(`https://api.mercadopago.com/v1/card_tokens?public_key=${MP_PUBLIC_KEY}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        card_id: selectedCard!.id,
+                        security_code: cvc
+                    })
+                });
+
+                const tokenData = await tokenResponse.json();
+                if (!tokenResponse.ok) {
+                    throw new Error(tokenData.message || "Error al procesar la tarjeta guardada con Mercado Pago.");
+                }
+
+                cardToken = tokenData.id;
                 paymentMethodId = selectedCard!.payment_method.id;
-                issuerId = selectedCard!.issuer?.id?.toString() || "sim_issuer";
-                lastFourDigits = selectedCard!.last_four_digits;
-                expMonth = selectedCard!.expiration_month;
-                expYear = selectedCard!.expiration_year;
+                issuerId = selectedCard!.issuer?.id?.toString() || undefined;
             }
 
             const authToken = await getAuthToken();
 
+            // 2. Enviar Token a nuestro Backend para cobrar con Mercado Pago
             const backendResponse = await fetch(`${API_BASE_URL}/payments/process`, {
                 method: 'POST',
                 headers: {
@@ -267,11 +295,7 @@ export default function PaymentScreen({ navigation, route }: any) {
                     id_inmueble: Number(id_inmueble),
                     installments: 1,
                     saveCard: useNewCard ? saveCard : false,
-                    issuer_id: issuerId,
-                    last_four_digits: lastFourDigits,
-                    cardholder_name: useNewCard ? cardholderName.trim() : selectedCard?.cardholder?.name,
-                    expiration_month: expMonth,
-                    expiration_year: expYear
+                    issuer_id: issuerId
                 })
             });
 
@@ -604,7 +628,7 @@ export default function PaymentScreen({ navigation, route }: any) {
                 </TouchableOpacity>
                 <View style={styles.secureBadge}>
                     <MaterialCommunityIcons name="lock" size={14} color={colors.textSecondary} />
-                    <Text style={[styles.secureText, { color: colors.textSecondary }]}>Pagos protegidos con validación de seguridad</Text>
+                    <Text style={[styles.secureText, { color: colors.textSecondary }]}>Pagos protegidos por Mercado Pago</Text>
                 </View>
             </ScrollView>
         </KeyboardAvoidingView>
