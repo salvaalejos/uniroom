@@ -1,24 +1,89 @@
-import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Image } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { View, Text, StyleSheet, Image, Pressable, Platform } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import Animated, {
+    useSharedValue,
+    useAnimatedStyle,
+    withSpring,
+    withTiming,
+    withDelay,
+} from 'react-native-reanimated';
 import { useTheme } from '../context/ThemeContext';
 import { Inmueble } from '../types/properties';
+import { useMotionConfig } from '../hooks/useMotionConfig';
 
 interface InmuebleCardProps {
     inmueble: Inmueble;
     onPress?: () => void;
     rightAction?: React.ReactNode;
     showStatus?: boolean;
+    index?: number;
 }
 
-export const InmuebleCard = ({ inmueble, onPress, rightAction, showStatus = true }: InmuebleCardProps) => {
+export const InmuebleCard = ({
+    inmueble,
+    onPress,
+    rightAction,
+    showStatus = true,
+    index = 0,
+}: InmuebleCardProps) => {
     const { colors, isDark } = useTheme();
+    const { reduceMotion, springSmooth, springSnappy } = useMotionConfig();
+    const [isFocused, setIsFocused] = useState(false);
 
-    const Content = () => (
-        <View style={[styles.card, { backgroundColor: colors.cardBackground, shadowColor: isDark ? 'transparent' : '#000' }]}>
-            <Image 
-                source={typeof inmueble.foto === 'object' ? inmueble.foto : { uri: inmueble.foto }} 
+    const enterOpacity = useSharedValue(reduceMotion ? 1 : 0);
+    const enterTranslateY = useSharedValue(reduceMotion ? 0 : 12);
+    const pressScale = useSharedValue(1);
+    const badgeScale = useSharedValue(reduceMotion ? 1 : 0.9);
+
+    useEffect(() => {
+        const staggerDelay = Math.min(index * 55, 220);
+        if (reduceMotion) {
+            enterOpacity.value = 1;
+            enterTranslateY.value = 0;
+            badgeScale.value = 1;
+            return;
+        }
+        enterOpacity.value = withDelay(staggerDelay, withTiming(1, { duration: 240 }));
+        enterTranslateY.value = withDelay(staggerDelay, withSpring(0, springSmooth));
+        badgeScale.value = withDelay(staggerDelay + 80, withSpring(1, springSnappy));
+    }, [index, reduceMotion, springSmooth, springSnappy]);
+
+    const cardAnimatedStyle = useAnimatedStyle(() => ({
+        opacity: enterOpacity.value,
+        transform: [
+            { translateY: reduceMotion ? 0 : enterTranslateY.value },
+            { scale: reduceMotion ? 1 : pressScale.value },
+        ],
+    }));
+
+    const badgeAnimatedStyle = useAnimatedStyle(() => ({
+        transform: [{ scale: reduceMotion ? 1 : badgeScale.value }],
+    }));
+
+    const estadoLabel = inmueble.estado === 'publicado' ? 'Publicado' : 'Pendiente';
+    const accessibilitySummary = `${inmueble.titulo}, ubicado en ${inmueble.ubicacion}, $${inmueble.precio.toLocaleString('es-MX')} por mes${showStatus ? `, estado ${estadoLabel}` : ''}`;
+
+    const CardContent = (
+        <Animated.View
+            style={[
+                styles.card,
+                {
+                    backgroundColor: colors.cardBackground,
+                    shadowColor: isDark ? 'transparent' : '#000',
+                    borderColor: isFocused ? colors.accent : 'transparent',
+                    borderWidth: isFocused ? 2 : 0,
+                },
+                isFocused && Platform.OS === 'web'
+                    ? ({ outlineColor: colors.accent, outlineStyle: 'solid', outlineWidth: 2 } as any)
+                    : null,
+                cardAnimatedStyle,
+            ]}
+        >
+            <Image
+                source={typeof inmueble.foto === 'object' ? inmueble.foto : { uri: inmueble.foto }}
                 style={styles.cardFoto}
+                accessibilityIgnoresInvertColors
             />
             <View style={styles.cardInfo}>
                 <View style={styles.cardInfoTop}>
@@ -27,7 +92,7 @@ export const InmuebleCard = ({ inmueble, onPress, rightAction, showStatus = true
                             {inmueble.titulo}
                         </Text>
                         <View style={styles.cardUbicacionRow}>
-                            <MaterialCommunityIcons name="map-marker" size={13} color={colors.accent}/>
+                            <MaterialCommunityIcons name="map-marker" size={13} color={colors.accent} />
                             <Text style={[styles.cardUbicacion, { color: colors.textSecondary }]} numberOfLines={1}>
                                 {inmueble.ubicacion}
                             </Text>
@@ -44,63 +109,93 @@ export const InmuebleCard = ({ inmueble, onPress, rightAction, showStatus = true
                         <Text style={[styles.cardMes, { color: colors.textSecondary }]}> / mes</Text>
                     </Text>
                     {showStatus && (
-                        <View style={[styles.badge, inmueble.estado === "publicado" 
-                            ? [styles.badgePublicado, { backgroundColor: colors.accent, borderColor: colors.accent }] 
-                            : [styles.badgePendiente, { backgroundColor: isDark ? colors.backgroundSecondary : '#FFFFFF', borderColor: colors.buttonMain }]]}>
-                            <Text style={[styles.badgeTexto, inmueble.estado === "publicado" 
-                                ? styles.badgeTextoPublicado 
-                                : [styles.badgeTextoPendiente, { color: colors.buttonMain }]]}>
-                                {inmueble.estado === "publicado" ? "Publicado" : "Pendiente"}
+                        <Animated.View
+                            style={[
+                                styles.badge,
+                                inmueble.estado === 'publicado'
+                                    ? [styles.badgePublicado, { backgroundColor: colors.accent, borderColor: colors.accent }]
+                                    : [styles.badgePendiente, { backgroundColor: isDark ? colors.backgroundSecondary : '#FFFFFF', borderColor: colors.buttonMain }],
+                                badgeAnimatedStyle,
+                            ]}
+                        >
+                            <Text
+                                style={[
+                                    styles.badgeTexto,
+                                    inmueble.estado === 'publicado'
+                                        ? styles.badgeTextoPublicado
+                                        : [styles.badgeTextoPendiente, { color: colors.buttonMain }],
+                                ]}
+                            >
+                                {estadoLabel}
                             </Text>
-                        </View>
+                        </Animated.View>
                     )}
                 </View>
             </View>
-        </View>
+        </Animated.View>
     );
 
     if (onPress) {
         return (
-            <TouchableOpacity activeOpacity={0.8} onPress={onPress}>
-                <Content />
-            </TouchableOpacity>
+            <Pressable
+                accessible={true}
+                accessibilityRole="button"
+                accessibilityLabel={accessibilitySummary}
+                onPress={onPress}
+                onPressIn={() => {
+                    if (!reduceMotion) {
+                        pressScale.value = withSpring(0.98, springSnappy);
+                    }
+                }}
+                onPressOut={() => {
+                    pressScale.value = reduceMotion ? 1 : withSpring(1, springSnappy);
+                }}
+                onFocus={() => setIsFocused(true)}
+                onBlur={() => setIsFocused(false)}
+            >
+                {CardContent}
+            </Pressable>
         );
     }
 
-    return <Content />;
+    return (
+        <View accessible={false} accessibilityLabel={accessibilitySummary}>
+            {CardContent}
+        </View>
+    );
 };
 
 const styles = StyleSheet.create({
     card: {
         borderRadius: 14,
-        overflow: "hidden",
+        overflow: 'hidden',
         elevation: 2,
         shadowOffset: { width: 0, height: 2 },
         shadowOpacity: 0.08,
         shadowRadius: 6,
-        position: "relative",
+        position: 'relative',
     },
     cardFoto: {
-        width: "100%",
+        width: '100%',
         height: 160,
-        resizeMode: "cover",
+        resizeMode: 'cover',
     },
     cardInfo: {
         padding: 14,
         gap: 10,
     },
     cardInfoTop: {
-        flexDirection: "row",
-        alignItems: "flex-start",
+        flexDirection: 'row',
+        alignItems: 'flex-start',
         gap: 8,
     },
     cardTitulo: {
         fontSize: 16,
-        fontWeight: "700",
+        fontWeight: '700',
     },
     cardUbicacionRow: {
-        flexDirection: "row",
-        alignItems: "center",
+        flexDirection: 'row',
+        alignItems: 'center',
         gap: 3,
         marginTop: 10,
     },
@@ -113,17 +208,17 @@ const styles = StyleSheet.create({
         marginTop: 10,
     },
     cardFooter: {
-        flexDirection: "row",
-        alignItems: "center",
-        justifyContent: "space-between",
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
     },
     cardPrecio: {
         fontSize: 18,
-        fontWeight: "800",
+        fontWeight: '800',
     },
     cardMes: {
         fontSize: 12,
-        fontWeight: "400",
+        fontWeight: '400',
     },
     badge: {
         borderRadius: 12,
@@ -138,11 +233,10 @@ const styles = StyleSheet.create({
     },
     badgeTexto: {
         fontSize: 12,
-        fontWeight: "700",
+        fontWeight: '700',
     },
     badgeTextoPublicado: {
-        color: "#ffffff",
+        color: '#ffffff',
     },
-    badgeTextoPendiente: {
-    },
+    badgeTextoPendiente: {},
 });

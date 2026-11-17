@@ -87,6 +87,29 @@ a {
     100% { transform: translate(5%, 10%) scale(1.1); }
 }
 
+/* ACCESSIBILITY: Visible Focus Indicator & Reduced Motion Support */
+:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html {
+        scroll-behavior: auto;
+    }
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+    .ambient-background .ambient-orb {
+        animation: none !important;
+    }
+}
+
 /* LAYOUT UTILS */
 .content-wrapper {
     max-width: 1100px;

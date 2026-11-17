@@ -11,10 +11,18 @@ import AsyncStorage from "@react-native-async-storage/async-storage"
 import { API_BASE_URL } from "../config"
 import { getMediaUri } from "../utils/getMediaUri"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
+import Animated, {
+    useSharedValue,
+    useAnimatedStyle,
+    withSpring,
+} from "react-native-reanimated"
 import { obtenerInmueble, cancelarCita, cancelarCitaPorInmueble } from "../services/api"
 import { RatingStars } from "../components/RatingStars"
 import { SectionHeader } from "../components/SectionHeader"
 import { ConfirmModal } from "../components/ConfirmModal"
+import { useMotionConfig } from "../hooks/useMotionConfig"
+import { FadeInView } from "../components/motion/FadeInView"
+import { AnimatedPressable } from "../components/motion/AnimatedPressable"
 
 // ─ Constantes ─
 const { height: SCREEN_HEIGHT, width: SCREEN_WIDTH } = Dimensions.get('window')
@@ -46,6 +54,17 @@ const InmuebleScreen = ({ visible: propVisible, onClose: propOnClose, inmueble: 
     const [modalRentarVisible, setModalRentarVisible] = useState(false)
     const [modalCancelarCitaVisible, setModalCancelarCitaVisible] = useState(false)
     const [cancelandoCita, setCancelandoCita] = useState(false)
+
+    const { reduceMotion, springBouncy } = useMotionConfig()
+    const chevronRot = useSharedValue(0)
+
+    useEffect(() => {
+        chevronRot.value = reduceMotion ? (verComentarios ? 180 : 0) : withSpring(verComentarios ? 180 : 0, springBouncy)
+    }, [verComentarios, reduceMotion, springBouncy])
+
+    const chevronAnimatedStyle = useAnimatedStyle(() => ({
+        transform: [{ rotate: `${chevronRot.value}deg` }],
+    }))
 
     const { data: permisoData, refetch: refetchPermiso } = useQuery({
         queryKey: ['permisoRenta', inmueble?.id_inmueble],
@@ -172,12 +191,13 @@ const InmuebleScreen = ({ visible: propVisible, onClose: propOnClose, inmueble: 
     return (
         <View style={[styles.container, { backgroundColor: colors.background }]}>
             {/* Botones estáticos superiores */}
-            <TouchableOpacity
+            <AnimatedPressable
                 style={[styles.btnCerrar, { top: insets.top + 16, backgroundColor: colors.background }]}
                 onPress={onClose}
+                accessibilityLabel="Volver al mapa"
             >
                 <MaterialCommunityIcons name="chevron-left" size={28} color={colors.textPrimary}/>
-            </TouchableOpacity>
+            </AnimatedPressable>
 
             <ScrollView bounces={false} showsVerticalScrollIndicator={false}>
                 {/* Galeria */}
@@ -227,10 +247,10 @@ const InmuebleScreen = ({ visible: propVisible, onClose: propOnClose, inmueble: 
                 </View>
 
                 {/* Informacion Principal */}
-                <View style={styles.info}>
+                <FadeInView delay={40} translateY={12} style={styles.info}>
 
                     {/* Titulo y calificaciones */}
-                    <Text style={[styles.titulo, { color: colors.textPrimary }]}>{inmueble.titulo}</Text>
+                    <Text style={[styles.titulo, { color: colors.textPrimary }]} accessibilityRole="header">{inmueble.titulo}</Text>
 
                     {totalOpiniones > 0 ? (
                         <View style={styles.calificacionContainer}>
@@ -311,13 +331,20 @@ const InmuebleScreen = ({ visible: propVisible, onClose: propOnClose, inmueble: 
                             </View>
                         </View>
                         {reseñasConComentario.length > 0 && (
-                            <TouchableOpacity onPress={() => setVerComentarios(!verComentarios)}>
-                                <MaterialCommunityIcons
-                                    name={verComentarios ? "chevron-up" : "chevron-down"}
-                                    size={24}
-                                    color={colors.buttonMain}
-                                />
-                            </TouchableOpacity>
+                            <AnimatedPressable
+                                onPress={() => setVerComentarios(!verComentarios)}
+                                accessibilityRole="button"
+                                accessibilityState={{ expanded: verComentarios }}
+                                accessibilityLabel={verComentarios ? "Ocultar reseñas" : "Ver reseñas"}
+                            >
+                                <Animated.View style={chevronAnimatedStyle}>
+                                    <MaterialCommunityIcons
+                                        name="chevron-down"
+                                        size={24}
+                                        color={colors.buttonMain}
+                                    />
+                                </Animated.View>
+                            </AnimatedPressable>
                         )}
                     </View>
 
@@ -336,7 +363,7 @@ const InmuebleScreen = ({ visible: propVisible, onClose: propOnClose, inmueble: 
                                 : null;
 
                             return (
-                                <View key={i} style={styles.comentario}>
+                                <FadeInView key={i} delay={i * 45} translateY={8} style={styles.comentario}>
                                     {studentPhoto ? (
                                         <Image source={studentPhoto} style={styles.comentarioAvatar}/>
                                     ) : (
@@ -362,7 +389,7 @@ const InmuebleScreen = ({ visible: propVisible, onClose: propOnClose, inmueble: 
                                         </View>
                                         <Text style={[styles.comentarioTexto, { color: colors.textSecondary }]}>{c.descripcion}</Text>
                                     </View>
-                                </View>
+                                </FadeInView>
                             );
                         })
                     ) : (
@@ -371,7 +398,7 @@ const InmuebleScreen = ({ visible: propVisible, onClose: propOnClose, inmueble: 
                         </Text>
                     )}
 
-                </View>
+                </FadeInView>
             </ScrollView>
 
             <View style={[styles.footer, { backgroundColor: colors.background, borderTopColor: colors.border }]}>
@@ -386,15 +413,16 @@ const InmuebleScreen = ({ visible: propVisible, onClose: propOnClose, inmueble: 
                         <Text style={[styles.btnRentarDisabledTexto, { color: "#a0b9e9" }]}>Ya tienes una renta activa</Text>
                     </View>
                 ) : puedeRentar ? (
-                    <TouchableOpacity
+                    <AnimatedPressable
                         style={[styles.btnContacto, { backgroundColor: colors.buttonMain }]}
                         onPress={() => setModalRentarVisible(true)}
+                        accessibilityLabel="Rentar inmueble"
                     >
                         <MaterialCommunityIcons name="key" size={18} color="#fff"/>
                         <Text style={styles.btnContactoTexto}>Rentar</Text>
-                    </TouchableOpacity>
+                    </AnimatedPressable>
                 ) : esCitaCancelable ? (
-                    <TouchableOpacity
+                    <AnimatedPressable
                         style={[
                             styles.btnCancelarCita,
                             {
@@ -403,22 +431,23 @@ const InmuebleScreen = ({ visible: propVisible, onClose: propOnClose, inmueble: 
                             },
                         ]}
                         onPress={() => setModalCancelarCitaVisible(true)}
-                        activeOpacity={0.85}
+                        accessibilityLabel="Cita pendiente, cancelar solicitud"
                     >
                         <MaterialCommunityIcons name="calendar-remove" size={18} color="#E74C3C"/>
                         <View>
                             <Text style={styles.btnCancelarCitaSub}>Cita pendiente</Text>
                             <Text style={styles.btnCancelarCitaTexto}>Cancelar solicitud</Text>
                         </View>
-                    </TouchableOpacity>
+                    </AnimatedPressable>
                 ) : tieneCitaPendiente ? (
                     <View style={[styles.btnRentarDisabled, { backgroundColor: isDark ? colors.backgroundSecondary : "#EEF4FF" }]}>
                         <MaterialCommunityIcons name="clock-outline" size={18} color="#7F8C8D"/>
                         <Text style={[styles.btnRentarDisabledTexto, { color: colors.textSecondary }]}>{textoCitaPendiente}</Text>
                     </View>
                 ) : (
-                    <TouchableOpacity
+                    <AnimatedPressable
                         style={[styles.btnContacto, { backgroundColor: colors.buttonMain }]}
+                        accessibilityLabel="Agendar Cita"
                         onPress={async () => {
                             const authToken = token || (await AsyncStorage.getItem("token"))
                             onClose()
@@ -433,7 +462,7 @@ const InmuebleScreen = ({ visible: propVisible, onClose: propOnClose, inmueble: 
                     >
                         <MaterialCommunityIcons name="calendar" size={18} color="#fff"/>
                         <Text style={styles.btnContactoTexto}>Agendar Cita</Text>
-                    </TouchableOpacity>
+                    </AnimatedPressable>
                 )}
             </View>
 

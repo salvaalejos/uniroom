@@ -11,9 +11,20 @@ import { API_BASE_URL } from "../config"
 import { getMediaUri } from "../utils/getMediaUri"
 import { GaleriaVideoItem } from "../components/GaleriaVideoItem"
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
+import Animated, {
+    useSharedValue,
+    useAnimatedStyle,
+    withRepeat,
+    withSequence,
+    withTiming,
+    cancelAnimation,
+} from "react-native-reanimated"
 import { ConfirmModal } from "../components/ConfirmModal"
 import { RatingStars } from "../components/RatingStars"
 import { SectionHeader } from "../components/SectionHeader"
+import { useMotionConfig } from "../hooks/useMotionConfig"
+import { FadeInView } from "../components/motion/FadeInView"
+import { AnimatedPressable } from "../components/motion/AnimatedPressable"
 
 const { height: SCREEN_HEIGHT, width: SCREEN_WIDTH } = Dimensions.get("window")
 const ANFITRION = require("../default_images/anfi.jpg")
@@ -22,6 +33,30 @@ const HomeScreen = ({ navigation, route }: { navigation?: any; route?: any }) =>
     const insets = useSafeAreaInsets()
     const { colors, isDark } = useTheme()
     const { showAlert } = useCustomAlert()
+    const { reduceMotion } = useMotionConfig()
+
+    const activeDotScale = useSharedValue(1)
+
+    useEffect(() => {
+        if (reduceMotion) {
+            cancelAnimation(activeDotScale)
+            activeDotScale.value = 1
+            return
+        }
+        activeDotScale.value = withRepeat(
+            withSequence(
+                withTiming(1.35, { duration: 850 }),
+                withTiming(1, { duration: 850 })
+            ),
+            -1,
+            true
+        )
+        return () => cancelAnimation(activeDotScale)
+    }, [reduceMotion])
+
+    const activeDotAnimatedStyle = useAnimatedStyle(() => ({
+        transform: [{ scale: reduceMotion ? 1 : activeDotScale.value }],
+    }))
     
     const userId = route?.params?.userId
     const token = route?.params?.token
@@ -148,18 +183,19 @@ const HomeScreen = ({ navigation, route }: { navigation?: any; route?: any }) =>
     if (!rentaActual) {
         return (
             <View style={[styles.container, { paddingTop: insets.top, backgroundColor: colors.background }]}>
-                <View style={styles.sinRentaContainer}>
+                <FadeInView delay={30} translateY={16} scaleFrom={0.96} style={styles.sinRentaContainer}>
                     <MaterialCommunityIcons name="home-outline" size={80} color={isDark ? "#30475e" : "#a0b9e9"} />
-                    <Text style={[styles.sinRentaTitulo, { color: colors.textPrimary }]}>No tienes una renta activa</Text>
+                    <Text style={[styles.sinRentaTitulo, { color: colors.textPrimary }]} accessibilityRole="header">No tienes una renta activa</Text>
                     <Text style={[styles.sinRentaSub, { color: colors.textSecondary }]}>Explora el mapa para encontrar tu próximo hogar</Text>
-                    <TouchableOpacity
+                    <AnimatedPressable
                         style={[styles.btnExplorar, { backgroundColor: colors.buttonMain }]}
                         onPress={() => navigation?.navigate?.("Navigator", { screen: "Inmuebles" })}
+                        accessibilityLabel="Explorar inmuebles en el mapa"
                     >
                         <MaterialCommunityIcons name="map-search" size={20} color="#fff" />
                         <Text style={styles.btnExplorarTexto}>Explorar inmuebles</Text>
-                    </TouchableOpacity>
-                </View>
+                    </AnimatedPressable>
+                </FadeInView>
             </View>
         )
     }
@@ -168,32 +204,38 @@ const HomeScreen = ({ navigation, route }: { navigation?: any; route?: any }) =>
         <View style={[styles.container, { paddingTop: insets.top, backgroundColor: colors.background }]}>
             <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: insets.bottom + 100 }}>
                 {/* Header con imagen de fondo */}
-                <View style={styles.headerAzul}>
+                <FadeInView delay={10} translateY={-10} style={styles.headerAzul}>
                     {media.length > 0 && (
                         <TouchableOpacity
                             style={{ position: "absolute", width: "100%", height: "100%" }}
                             onPress={() => { setMediaActual(0); setGaleriaVisible(true) }}
                             activeOpacity={0.9}
+                            accessibilityRole="button"
+                            accessibilityLabel="Ver galería de imágenes de tu renta actual"
                         >
                             <Image source={getMediaUri(media[0].src)} style={styles.headerImagen} />
                         </TouchableOpacity>
                     )}
 
-                    <View style={styles.headerOverlay} />
+                    <View style={styles.headerOverlay} pointerEvents="none" />
                     <View style={styles.headerContenido}>
                         <View style={styles.headerTopRow}>
                             <Text style={styles.headerLbl}>Mi renta actual</Text>
                             <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                                <View style={styles.badge}>
-                                    <View style={styles.badgeDot} />
+                                <View style={styles.badge} accessible={true} accessibilityLabel="Estado de renta: Activa">
+                                    <Animated.View style={[styles.badgeDot, activeDotAnimatedStyle]} />
                                     <Text style={styles.badgeTxt}>Activa</Text>
                                 </View>
-                                <TouchableOpacity onPress={() => setMenuVisible(!menuVisible)}>
+                                <TouchableOpacity
+                                    onPress={() => setMenuVisible(!menuVisible)}
+                                    accessibilityRole="button"
+                                    accessibilityLabel="Opciones de contrato de renta"
+                                >
                                     <MaterialCommunityIcons name="dots-vertical" size={25} color="rgba(255,255,255,1)" />
                                 </TouchableOpacity>
                             </View>
                         </View>
-                        <Text style={styles.headerTitulo}>{rentaActual.titulo}</Text>
+                        <Text style={styles.headerTitulo} accessibilityRole="header">{rentaActual.titulo}</Text>
                         <Text style={styles.headerSub}>
                             ${rentaActual.precio_mensual.toLocaleString("es-MX")} / mes
                         </Text>
@@ -201,9 +243,11 @@ const HomeScreen = ({ navigation, route }: { navigation?: any; route?: any }) =>
 
                     {/* Menú desplegable */}
                     {menuVisible && (
-                        <View style={[styles.menuDesplegable, { backgroundColor: colors.cardBackground, borderColor: colors.border }]}>
+                        <FadeInView duration={160} translateY={-6} scaleFrom={0.95} style={[styles.menuDesplegable, { backgroundColor: colors.cardBackground, borderColor: colors.border }]}>
                             <TouchableOpacity
                                 style={styles.menuItem}
+                                accessibilityRole="button"
+                                accessibilityLabel="Cancelar contrato de renta"
                                 onPress={() => {
                                     setMenuVisible(false)
                                     setModalCancelarVisible(true)
@@ -212,16 +256,16 @@ const HomeScreen = ({ navigation, route }: { navigation?: any; route?: any }) =>
                                 <MaterialCommunityIcons name="delete-outline" size={15} color="#A32D2D" />
                                 <Text style={styles.menuItemTxt}>Cancelar contrato de renta</Text>
                             </TouchableOpacity>
-                        </View>
+                        </FadeInView>
                     )}
-                </View>
+                </FadeInView>
 
                 <View style={[styles.body, { backgroundColor: colors.background }]}>
                     {/* Miniaturas */}
                     {media.length > 1 && (
-                        <View style={styles.galeriaRow}>
+                        <FadeInView delay={60} translateY={12} style={styles.galeriaRow}>
                             {media.slice(1, 3).map((item: any, i: number) => (
-                                <TouchableOpacity key={i} style={{ flex: 1 }} onPress={() => { setMediaActual(i + 1); setGaleriaVisible(true) }}>
+                                <AnimatedPressable key={i} style={{ flex: 1 }} scaleTo={0.97} onPress={() => { setMediaActual(i + 1); setGaleriaVisible(true) }} accessibilityLabel={`Abrir multimedia ${i + 2}`}>
                                     {item.tipo === "imagen" ? (
                                         <Image source={getMediaUri(item.src)} style={styles.imgMiniatura} />
                                     ) : (
@@ -229,13 +273,13 @@ const HomeScreen = ({ navigation, route }: { navigation?: any; route?: any }) =>
                                             <MaterialCommunityIcons name="play-circle" size={22} color="#fff" />
                                         </View>
                                     )}
-                                </TouchableOpacity>
+                                </AnimatedPressable>
                             ))}
-                        </View>
+                        </FadeInView>
                     )}
 
                     {/* Contrato */}
-                    <View style={styles.cardVacio}>
+                    <FadeInView delay={110} translateY={12} style={styles.cardVacio}>
                         <SectionHeader title="Contrato" isUppercase={true} />
                         <View style={styles.timeline}>
                             <View style={styles.tlItem}>
@@ -262,10 +306,10 @@ const HomeScreen = ({ navigation, route }: { navigation?: any; route?: any }) =>
                                 </View>
                             </View>
                         </View>
-                    </View>
+                    </FadeInView>
 
                     {/* Arrendador */}
-                    <View style={[styles.cardDouble, { backgroundColor: colors.cardBackground, borderColor: colors.border }]}>
+                    <FadeInView delay={160} translateY={12} style={[styles.cardDouble, { backgroundColor: colors.cardBackground, borderColor: colors.border }]}>
                         <View style={{ flex: 1 }}>
                             <SectionHeader title="Arrendador" isUppercase={true} />
                             <View style={styles.arrenRow}>
@@ -287,11 +331,11 @@ const HomeScreen = ({ navigation, route }: { navigation?: any; route?: any }) =>
                             <SectionHeader title="Contactar:" isUppercase={true} style={{ marginBottom: 4 }} />
                             <Text style={[styles.contactarVal, { color: colors.buttonMain || "#205EA6" }]}>{rentaActual.arrendador.numero_contacto || "Sin teléfono"}</Text>
                         </View>
-                    </View>
+                    </FadeInView>
 
                     {/* Servicios */}
                     {rentaActual.servicios && rentaActual.servicios.length > 0 && (
-                        <View style={[styles.card, { backgroundColor: colors.cardBackground, borderColor: colors.border }]}>
+                        <FadeInView delay={210} translateY={12} style={[styles.card, { backgroundColor: colors.cardBackground, borderColor: colors.border }]}>
                             <SectionHeader title="Servicios incluidos" isUppercase={true} />
                             <View style={styles.chips}>
                                 {rentaActual.servicios.map((s: any, i: number) => (
@@ -300,12 +344,12 @@ const HomeScreen = ({ navigation, route }: { navigation?: any; route?: any }) =>
                                     </View>
                                 ))}
                             </View>
-                        </View>
+                        </FadeInView>
                     )}
 
                     {/* Reglas */}
                     {rentaActual.restricciones && rentaActual.restricciones.length > 0 && (
-                        <View style={[styles.card, { backgroundColor: colors.cardBackground, borderColor: colors.border }]}>
+                        <FadeInView delay={260} translateY={12} style={[styles.card, { backgroundColor: colors.cardBackground, borderColor: colors.border }]}>
                             <SectionHeader title="Reglas de la vivienda" isUppercase={true} />
                             <View style={styles.chips}>
                                 {rentaActual.restricciones.map((r: any, i: number) => (
@@ -314,7 +358,7 @@ const HomeScreen = ({ navigation, route }: { navigation?: any; route?: any }) =>
                                     </View>
                                 ))}
                             </View>
-                        </View>
+                        </FadeInView>
                     )}
                 </View>
             </ScrollView>

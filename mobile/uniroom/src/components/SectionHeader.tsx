@@ -1,6 +1,13 @@
-import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import React, { useEffect } from 'react';
+import { Text, StyleSheet } from 'react-native';
+import Animated, {
+    useSharedValue,
+    useAnimatedStyle,
+    withTiming,
+    withSpring,
+} from 'react-native-reanimated';
 import { useTheme } from '../context/ThemeContext';
+import { useMotionConfig } from '../hooks/useMotionConfig';
 
 interface SectionHeaderProps {
     title: string;
@@ -11,18 +18,42 @@ interface SectionHeaderProps {
 
 export const SectionHeader = ({ title, style, textStyle, isUppercase = false }: SectionHeaderProps) => {
     const { colors } = useTheme();
+    const { reduceMotion, springSmooth, timingFast } = useMotionConfig();
+
+    const opacity = useSharedValue(reduceMotion ? 1 : 0);
+    const translateX = useSharedValue(reduceMotion ? 0 : -6);
+
+    useEffect(() => {
+        if (reduceMotion) {
+            opacity.value = 1;
+            translateX.value = 0;
+            return;
+        }
+        opacity.value = withTiming(1, timingFast);
+        translateX.value = withSpring(0, springSmooth);
+    }, [reduceMotion, springSmooth, timingFast]);
+
+    const animatedStyle = useAnimatedStyle(() => ({
+        opacity: opacity.value,
+        transform: [{ translateX: reduceMotion ? 0 : translateX.value }],
+    }));
 
     return (
-        <View style={[styles.container, style]}>
-            <Text style={[
-                styles.title, 
-                { color: colors.textPrimary },
-                isUppercase && styles.uppercase,
-                textStyle
-            ]}>
+        <Animated.View
+            style={[styles.container, style, animatedStyle]}
+            accessibilityRole="header"
+        >
+            <Text
+                style={[
+                    styles.title,
+                    { color: colors.textPrimary },
+                    isUppercase && styles.uppercase,
+                    textStyle,
+                ]}
+            >
                 {title}
             </Text>
-        </View>
+        </Animated.View>
     );
 };
 
@@ -32,12 +63,12 @@ const styles = StyleSheet.create({
     },
     title: {
         fontSize: 16,
-        fontWeight: "700",
+        fontWeight: '700',
     },
     uppercase: {
         fontSize: 13,
         letterSpacing: 1,
-        textTransform: "uppercase",
-        color: "#888", // overridden by textStyle if needed
-    }
+        textTransform: 'uppercase',
+        color: '#888',
+    },
 });

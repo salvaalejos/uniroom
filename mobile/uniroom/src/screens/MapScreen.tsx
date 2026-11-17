@@ -6,10 +6,22 @@ import Mapbox from "@rnmapbox/maps";
 import * as Location from "expo-location";
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { useQuery } from "@tanstack/react-query";
+import Animated, {
+  useSharedValue,
+  useAnimatedStyle,
+  withSpring,
+  withSequence,
+  withRepeat,
+  withTiming,
+  cancelAnimation,
+} from "react-native-reanimated";
 
 // Componentes extra
 import FiltrosModal from "./FiltrosModal";
 import { obtenerInmueblesMapa } from '../services/api';
+import { useMotionConfig } from '../hooks/useMotionConfig';
+import { AnimatedPressable } from '../components/motion/AnimatedPressable';
+import { FadeInView } from '../components/motion/FadeInView';
 
 const MAPBOX_TOKEN = process.env.EXPO_PUBLIC_MAPBOX_TOKEN;
 if (MAPBOX_TOKEN) {
@@ -47,6 +59,42 @@ export default function MapScreen({ route, navigation }: any) {
   const [activeFilters, setActiveFilters] = useState<any>(null);
   const cameraRef = useRef<Mapbox.Camera>(null);
   const { colors, isDark } = useTheme();
+  const { reduceMotion, springBouncy, springSnappy } = useMotionConfig();
+
+  const liveDotScale = useSharedValue(1);
+  const liveDotOpacity = useSharedValue(1);
+  const countBadgeScale = useSharedValue(1);
+  const filterBadgeScale = useSharedValue(1);
+
+  useEffect(() => {
+    if (reduceMotion) {
+      cancelAnimation(liveDotScale);
+      cancelAnimation(liveDotOpacity);
+      liveDotScale.value = 1;
+      liveDotOpacity.value = 1;
+      return;
+    }
+    liveDotScale.value = withRepeat(
+      withSequence(
+        withTiming(1.3, { duration: 900 }),
+        withTiming(1, { duration: 900 })
+      ),
+      -1,
+      true
+    );
+    liveDotOpacity.value = withRepeat(
+      withSequence(
+        withTiming(0.65, { duration: 900 }),
+        withTiming(1, { duration: 900 })
+      ),
+      -1,
+      true
+    );
+    return () => {
+      cancelAnimation(liveDotScale);
+      cancelAnimation(liveDotOpacity);
+    };
+  }, [reduceMotion]);
 
   useEffect(() => {
     Location.requestForegroundPermissionsAsync().then(({ status }) => {
@@ -165,6 +213,41 @@ export default function MapScreen({ route, navigation }: any) {
     });
   };
 
+  useEffect(() => {
+    if (reduceMotion) {
+      countBadgeScale.value = 1;
+      return;
+    }
+    countBadgeScale.value = withSequence(
+      withSpring(1.1, springSnappy),
+      withSpring(1, springBouncy)
+    );
+  }, [inmuebles.length, reduceMotion, springSnappy, springBouncy]);
+
+  useEffect(() => {
+    if (reduceMotion || filterSummary.count === 0) {
+      filterBadgeScale.value = 1;
+      return;
+    }
+    filterBadgeScale.value = withSequence(
+      withSpring(1.2, springSnappy),
+      withSpring(1, springBouncy)
+    );
+  }, [filterSummary.count, reduceMotion, springSnappy, springBouncy]);
+
+  const liveDotAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: reduceMotion ? 1 : liveDotScale.value }],
+    opacity: reduceMotion ? 1 : liveDotOpacity.value,
+  }));
+
+  const countBadgeAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: reduceMotion ? 1 : countBadgeScale.value }],
+  }));
+
+  const filterBadgeAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: reduceMotion ? 1 : filterBadgeScale.value }],
+  }));
+
   if (cargando) {
     return (
       <View style={[styles.center, { backgroundColor: colors.background }]}>
@@ -179,7 +262,9 @@ export default function MapScreen({ route, navigation }: any) {
       <StatusBar barStyle={isDark ? "light-content" : "dark-content"} backgroundColor={colors.cardBackground} />
 
       {/* Navbar Superior Mejorada para Estudiante */}
-      <View
+      <FadeInView
+        delay={20}
+        translateY={-8}
         style={[
           styles.navbarContainer,
           {
@@ -196,7 +281,7 @@ export default function MapScreen({ route, navigation }: any) {
               <MaterialCommunityIcons name="home-map-marker" size={22} color={colors.buttonMain} />
             </View>
             <View>
-              <Text style={[styles.headerTitulo, { color: colors.textPrimary }]}>UniRoomie</Text>
+              <Text style={[styles.headerTitulo, { color: colors.textPrimary }]} accessibilityRole="header">UniRoomie</Text>
               <View style={styles.locationRow}>
                 <MaterialCommunityIcons name="map-marker-radius" size={13} color="#3498DB" />
                 <Text style={[styles.headerSubtitulo, { color: colors.textSecondary }]}>
@@ -207,26 +292,35 @@ export default function MapScreen({ route, navigation }: any) {
           </View>
 
           <View style={styles.topRightActions}>
-            <View style={[styles.countBadge, { backgroundColor: isDark ? colors.backgroundSecondary : "#F0F7FF", borderColor: isDark ? colors.border : "#D6E8FF" }]}>
-              <View style={styles.liveDot} />
+            <Animated.View
+              style={[
+                styles.countBadge,
+                { backgroundColor: isDark ? colors.backgroundSecondary : "#F0F7FF", borderColor: isDark ? colors.border : "#D6E8FF" },
+                countBadgeAnimatedStyle,
+              ]}
+              accessible={true}
+              accessibilityLabel={`${inmuebles.length} ${inmuebles.length === 1 ? "opción disponible" : "opciones disponibles"}`}
+            >
+              <Animated.View style={[styles.liveDot, liveDotAnimatedStyle]} />
               <Text style={[styles.countBadgeText, { color: colors.buttonMain }]}>
                 {inmuebles.length} {inmuebles.length === 1 ? "opción" : "opciones"}
               </Text>
-            </View>
+            </Animated.View>
 
-            <TouchableOpacity
+            <AnimatedPressable
               style={[styles.campusBtn, { backgroundColor: isDark ? colors.backgroundSecondary : "#EEF4FF", borderColor: isDark ? colors.border : "#DCEEFF" }]}
               onPress={centrarEnTec}
-              activeOpacity={0.8}
+              accessibilityLabel="Centrar mapa en campus ITM"
             >
               <MaterialCommunityIcons name="school-outline" size={19} color={colors.buttonMain} />
-            </TouchableOpacity>
+            </AnimatedPressable>
           </View>
         </View>
 
         {/* Barra interactiva de búsqueda y filtros */}
         <View style={styles.searchBarRow}>
-          <TouchableOpacity
+          <AnimatedPressable
+            testID="filterButton"
             style={[
               styles.searchBar,
               {
@@ -235,7 +329,8 @@ export default function MapScreen({ route, navigation }: any) {
               },
             ]}
             onPress={() => setModalFiltros(true)}
-            activeOpacity={0.85}
+            scaleTo={0.985}
+            accessibilityLabel={`Abrir filtros de búsqueda. ${filterSummary.count > 0 ? `${filterSummary.count} filtros aplicados: ${filterSummary.label}` : filterSummary.label}`}
           >
             <View style={[styles.searchIconBox, { backgroundColor: isDark ? colors.cardBackground : "#DCEEFF" }]}>
               <MaterialCommunityIcons name="magnify" size={18} color={colors.buttonMain} />
@@ -261,6 +356,8 @@ export default function MapScreen({ route, navigation }: any) {
                 onPress={limpiarFiltros}
                 style={styles.clearFiltersBtn}
                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                accessibilityRole="button"
+                accessibilityLabel="Limpiar filtros aplicados"
               >
                 <MaterialCommunityIcons name="close-circle" size={18} color={colors.textSecondary} />
               </TouchableOpacity>
@@ -269,14 +366,14 @@ export default function MapScreen({ route, navigation }: any) {
             <View style={[styles.tuneBtn, { backgroundColor: colors.buttonMain }]}>
               <MaterialCommunityIcons name="tune-variant" size={16} color="#FFFFFF" />
               {filterSummary.count > 0 && (
-                <View style={styles.filterCountBadge}>
+                <Animated.View style={[styles.filterCountBadge, filterBadgeAnimatedStyle]}>
                   <Text style={styles.filterCountText}>{filterSummary.count}</Text>
-                </View>
+                </Animated.View>
               )}
             </View>
-          </TouchableOpacity>
+          </AnimatedPressable>
         </View>
-      </View>
+      </FadeInView>
 
       <Mapbox.MapView
         style={styles.map}

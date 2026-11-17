@@ -1,8 +1,15 @@
-import { View, StyleSheet, TouchableOpacity, ActivityIndicator, Alert, Platform } from "react-native"
+import { View, StyleSheet, Pressable, ActivityIndicator, Alert, Platform, Text } from "react-native"
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs"
 import { useNavigationState } from "@react-navigation/native";
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useState } from "react"
 import { NavigationContainer } from '@react-navigation/native';
+import Animated, {
+    useSharedValue,
+    useAnimatedStyle,
+    withSpring,
+    withTiming,
+    withSequence,
+} from "react-native-reanimated";
 import MapScreen from "./MapScreen"
 import MapRouteScreen from "./MapRouteScreen"
 import CalendarScreen from "./CalendarScreen"
@@ -17,8 +24,7 @@ import NotificationScreen from "./NotificationScreen";
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useNotifications } from "../context/NotificationContext";
 import { useIsFocused } from "@react-navigation/native"
-import * as Animatable from "react-native-animatable"
-import { Text } from "react-native" // Import Text if missing or used in TabButton
+import { useMotionConfig } from "../hooks/useMotionConfig"
 import Settings from "./Settings"
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createStackNavigator } from "@react-navigation/stack"
@@ -120,92 +126,188 @@ const LandlordTabs = [
 ]
 
 const TabButton = (props: any) => {
-    const { item, onPress, accessibilityState } = props
+    const { item, onPress } = props;
     const { colors } = useTheme();
     const { unreadCount } = useNotifications();
+    const { reduceMotion, springSmooth, springBouncy, springSnappy, timingFast } = useMotionConfig();
+    const [isFocusedRing, setIsFocusedRing] = useState(false);
+
     const activeRouteName = useNavigationState((state) => {
         if (!state) return '';
         return state.routeNames[state.index];
     });
-    // Combinamos useIsFocused con accessibilityState para mayor compatibilidad
-    // Si estamos en la ruta correcta, React Navigation debería marcarnos como enfocados
     const focused = activeRouteName === item.route;
-    
-    const viewRef = useRef<any>(null)
-    const circleRef = useRef<any>(null)
-    const textRef = useRef<any>(null)
-    const iconRef = useRef<any>(null)
-    const circle1 = { 0: { scale: 0 }, 0.3: { scale: 0.9 }, 0.5: { scale: 0.3 }, 0.8: { scale: 0.7 }, 1: { scale: 1 } };
-    const circle2 = { 0: { scale: 1 }, 1: { scale: 0 } };
-    const animation1 = { 0: { scale: .5, translateY: 8 }, 0.92: { translateY: -22 }, 1: { scale: 1.12, translateY: -16 } };
-    const animation2 = { 0: { scale: 1.12, translateY: -16 }, 1: { scale: 1, translateY: 8 } };
-    const imageAnimation = { 0: { rotate: "0deg" }, 1: { rotate: "360deg" } };
-    const imageAnimation2 = { 0: { rotate: "360deg" }, 1: { rotate: "0deg" } };
- 
+
+    const translateY = useSharedValue(focused ? -14 : 6);
+    const scale = useSharedValue(focused ? 1.1 : 1);
+    const circleScale = useSharedValue(focused ? 1 : 0);
+    const labelScale = useSharedValue(focused ? 1 : 0);
+    const labelOpacity = useSharedValue(focused ? 1 : 0);
+    const badgeScale = useSharedValue(1);
+
     useEffect(() => {
-        if (focused && viewRef.current) {
-            viewRef.current.animate(animation1);
-            circleRef.current.animate(circle1);
-            textRef.current.transitionTo({ scale: 1 });
-            iconRef.current.animate(imageAnimation);
-        } else if (!focused && viewRef.current) {
-            viewRef.current.animate(animation2);
-            circleRef.current.animate(circle2);
-            textRef.current.transitionTo({ scale: 0 });
-            iconRef.current.animate(imageAnimation2);
+        if (reduceMotion) {
+            translateY.value = focused ? -8 : 0;
+            scale.value = 1;
+            circleScale.value = focused ? 1 : 0;
+            labelScale.value = focused ? 1 : 0;
+            labelOpacity.value = focused ? 1 : 0;
+            return;
         }
-    }, [focused]);
- 
+
+        if (focused) {
+            translateY.value = withSpring(-14, springBouncy);
+            scale.value = withSpring(1.1, springSmooth);
+            circleScale.value = withSpring(1, springBouncy);
+            labelScale.value = withSpring(1, springSmooth);
+            labelOpacity.value = withTiming(1, timingFast);
+        } else {
+            translateY.value = withSpring(6, springSmooth);
+            scale.value = withSpring(1, springSmooth);
+            circleScale.value = withTiming(0, timingFast);
+            labelScale.value = withTiming(0, timingFast);
+            labelOpacity.value = withTiming(0, timingFast);
+        }
+    }, [focused, reduceMotion, springSmooth, springBouncy, timingFast]);
+
+    useEffect(() => {
+        if (item.route === 'Notificaciones' && unreadCount > 0 && !reduceMotion) {
+            badgeScale.value = withSequence(
+                withSpring(1.25, springSnappy),
+                withSpring(1, springBouncy)
+            );
+        }
+    }, [unreadCount, item.route, reduceMotion, springSnappy, springBouncy]);
+
+    const containerAnimatedStyle = useAnimatedStyle(() => ({
+        transform: [
+            { translateY: translateY.value },
+            { scale: reduceMotion ? 1 : scale.value },
+        ],
+    }));
+
+    const circleAnimatedStyle = useAnimatedStyle(() => ({
+        transform: [{ scale: circleScale.value }],
+        opacity: circleScale.value,
+    }));
+
+    const labelAnimatedStyle = useAnimatedStyle(() => ({
+        transform: [{ scale: reduceMotion ? 1 : labelScale.value }],
+        opacity: labelOpacity.value,
+    }));
+
+    const badgeAnimatedStyle = useAnimatedStyle(() => ({
+        transform: [{ scale: reduceMotion ? 1 : badgeScale.value }],
+    }));
+
+    const badgeAnnouncement =
+        item.route === 'Notificaciones' && unreadCount > 0
+            ? `, ${unreadCount} notificaciones sin leer`
+            : '';
+
     return (
-        <TouchableOpacity style={{ flex: 1, alignItems: "center", justifyContent: "center" }} onPress={onPress} activeOpacity={1}>
-            <Animatable.View
-                ref={viewRef}
-                animation="zoomIn"
-                duration={750}
-                style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
-                <View style={{ width: 46, height: 46, borderRadius: 23, borderWidth: 4, borderColor: colors.background, backgroundColor: colors.background, justifyContent: "center", alignItems: "center" }}>
-                    <Animatable.View
-                        ref={circleRef}
-                        style={{ ...StyleSheet.absoluteFillObject, backgroundColor: colors.buttonMain, borderRadius: 23 }} />
-                    <Animatable.View
-                        ref={iconRef}
-                        duration={1250}>
-                        <MaterialCommunityIcons name={focused ? item.activeIcon : item.inActiveIcon}
+        <Pressable
+            accessible={true}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: focused }}
+            accessibilityLabel={`${item.label}${badgeAnnouncement}`}
+            onPress={onPress}
+            onPressIn={() => {
+                if (!reduceMotion) {
+                    scale.value = withSpring(0.93, springSnappy);
+                }
+            }}
+            onPressOut={() => {
+                if (!reduceMotion) {
+                    scale.value = withSpring(focused ? 1.1 : 1, springSmooth);
+                }
+            }}
+            onFocus={() => setIsFocusedRing(true)}
+            onBlur={() => setIsFocusedRing(false)}
+            style={[
+                { flex: 1, alignItems: "center", justifyContent: "center" },
+                isFocusedRing && {
+                    borderWidth: 2,
+                    borderColor: colors.accent,
+                    borderRadius: 14,
+                    ...(Platform.OS === 'web'
+                        ? ({ outlineColor: colors.accent, outlineStyle: 'solid', outlineWidth: 2 } as any)
+                        : {}),
+                },
+            ]}
+        >
+            <Animated.View
+                style={[{ flex: 1, alignItems: "center", justifyContent: "center" }, containerAnimatedStyle]}
+            >
+                <View
+                    style={{
+                        width: 46,
+                        height: 46,
+                        borderRadius: 23,
+                        borderWidth: 4,
+                        borderColor: colors.background,
+                        backgroundColor: colors.background,
+                        justifyContent: "center",
+                        alignItems: "center",
+                    }}
+                >
+                    <Animated.View
+                        style={[
+                            {
+                                ...StyleSheet.absoluteFillObject,
+                                backgroundColor: colors.buttonMain,
+                                borderRadius: 23,
+                            },
+                            circleAnimatedStyle,
+                        ]}
+                    />
+                    <View>
+                        <MaterialCommunityIcons
+                            name={focused ? item.activeIcon : item.inActiveIcon}
                             size={24}
-                            color={focused ? colors.background : colors.buttonMain} />
-                        
+                            color={focused ? colors.background : colors.buttonMain}
+                        />
+
                         {/* BADGE DE NOTIFICACIONES */}
                         {item.route === 'Notificaciones' && unreadCount > 0 && (
-                            <View style={{
-                                position: 'absolute',
-                                right: -8,
-                                top: -8,
-                                backgroundColor: '#E74C3C',
-                                borderRadius: 10,
-                                minWidth: 18,
-                                height: 18,
-                                justifyContent: 'center',
-                                alignItems: 'center',
-                                borderWidth: 1.5,
-                                borderColor: colors.background,
-                                zIndex: 10
-                            }}>
+                            <Animated.View
+                                style={[
+                                    {
+                                        position: 'absolute',
+                                        right: -8,
+                                        top: -8,
+                                        backgroundColor: '#E74C3C',
+                                        borderRadius: 10,
+                                        minWidth: 18,
+                                        height: 18,
+                                        justifyContent: 'center',
+                                        alignItems: 'center',
+                                        borderWidth: 1.5,
+                                        borderColor: colors.background,
+                                        zIndex: 10,
+                                    },
+                                    badgeAnimatedStyle,
+                                ]}
+                            >
                                 <Text style={{ color: 'white', fontSize: 9, fontWeight: 'bold' }}>
                                     {unreadCount > 99 ? '99+' : unreadCount}
                                 </Text>
-                            </View>
+                            </Animated.View>
                         )}
-                    </Animatable.View>
+                    </View>
                 </View>
-                <Animatable.Text
-                    ref={textRef}
-                    style={{ fontSize: 10, fontWeight: '700', color: colors.buttonMain, marginTop: 4 }}>
+                <Animated.Text
+                    style={[
+                        { fontSize: 10, fontWeight: '700', color: colors.buttonMain, marginTop: 4 },
+                        labelAnimatedStyle,
+                    ]}
+                >
                     {item.label}
-                </Animatable.Text>
-            </Animatable.View>
-        </TouchableOpacity>
-    )
-}
+                </Animated.Text>
+            </Animated.View>
+        </Pressable>
+    );
+};
 
 const Tab = createBottomTabNavigator()
 

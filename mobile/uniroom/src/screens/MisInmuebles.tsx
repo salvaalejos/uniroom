@@ -12,6 +12,8 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { obtenerMisInmuebles, eliminarInmuebleApi } from '../services/api'
 import { InmuebleCard } from '../components/InmuebleCard'
 import { ConfirmModal } from '../components/ConfirmModal'
+import { FadeInView } from '../components/motion/FadeInView'
+import { AnimatedPressable } from '../components/motion/AnimatedPressable'
 
 const DEFAULT_IMAGE = require("../default_images/fachada.jpg");
 
@@ -121,31 +123,37 @@ const MisInmuebles = () => {
 
                 {inmuebles.length === 0 && (
 
-                    <View style={styles.vacio}>
+                    <FadeInView delay={30} translateY={14} scaleFrom={0.96} style={styles.vacio}>
 
                         <MaterialCommunityIcons name="home-off" size={64} color="#ccc" />
                         <Text style={styles.vacioTexto}>
                             No tienes inmuebles publicados aún
                         </Text>
 
-                        <TouchableOpacity style={styles.btnNuevoVacio} onPress={nuevoInmueble}>
+                        <AnimatedPressable style={styles.btnNuevoVacio} onPress={nuevoInmueble} accessibilityLabel="Agregar mi primer inmueble">
                             <Text style={styles.btnNuevoVacioTexto}>
                                 Agregar mi primer inmueble
                             </Text>
-                        </TouchableOpacity>
+                        </AnimatedPressable>
 
-                    </View>
+                    </FadeInView>
 
                 )}
 
-                {inmuebles.map(inmueble => (
+                {inmuebles.map((inmueble: Inmueble, idx: number) => (
 
                     <View key={inmueble.id_inmueble}>
 
                         <InmuebleCard 
                             inmueble={inmueble}
+                            index={idx}
                             rightAction={
-                                <TouchableOpacity style={styles.btnMenu} onPress={() => setMenuAbierto(menuAbierto === inmueble.id_inmueble ? null : inmueble.id_inmueble)}>
+                                <TouchableOpacity
+                                    style={styles.btnMenu}
+                                    accessibilityRole="button"
+                                    accessibilityLabel={`Opciones para ${inmueble.titulo}`}
+                                    onPress={() => setMenuAbierto(menuAbierto === inmueble.id_inmueble ? null : inmueble.id_inmueble)}
+                                >
                                     <MaterialCommunityIcons name="dots-vertical" size={22} color={colors.textSecondary}/>
                                 </TouchableOpacity>
                             }
@@ -154,9 +162,9 @@ const MisInmuebles = () => {
                         {/* Menu desplegable */}
                         {menuAbierto === inmueble.id_inmueble && (
 
-                            <View style={[styles.menuDesplegable, { backgroundColor: colors.cardBackground, shadowColor: isDark ? 'transparent' : '#000', borderColor: colors.border, borderWidth: isDark ? 1 : 0 }]}>
+                            <FadeInView duration={160} translateY={-6} scaleFrom={0.96} style={[styles.menuDesplegable, { backgroundColor: colors.cardBackground, shadowColor: isDark ? 'transparent' : '#000', borderColor: colors.border, borderWidth: isDark ? 1 : 0 }]}>
 
-                                <TouchableOpacity style={styles.menuItem} onPress={() => editarInmueble(inmueble)}>
+                                <TouchableOpacity style={styles.menuItem} accessibilityRole="button" accessibilityLabel={`Editar ${inmueble.titulo}`} onPress={() => editarInmueble(inmueble)}>
                                     <MaterialCommunityIcons name="pencil" size={18} color={colors.buttonMain}/>
                                     <Text style={[styles.menuItemTexto, { color: colors.textPrimary }]}>
                                         Editar
@@ -165,13 +173,13 @@ const MisInmuebles = () => {
 
                                 <View style={[styles.menuDivider, { backgroundColor: colors.border }]} />
 
-                                <TouchableOpacity style={styles.menuItem} onPress={() => eliminarInmueble(inmueble.id_inmueble)}>
+                                <TouchableOpacity style={styles.menuItem} accessibilityRole="button" accessibilityLabel={`Eliminar ${inmueble.titulo}`} onPress={() => eliminarInmueble(inmueble.id_inmueble)}>
                                     <MaterialCommunityIcons name="trash-can" size={18} color={colors.error}/>
                                     <Text style={[styles.menuItemTexto, { color: colors.error }]}>
                                         Eliminar
                                     </Text>
                                 </TouchableOpacity>
-                            </View>
+                            </FadeInView>
                         )}
                     </View>
                 ))}
@@ -179,9 +187,14 @@ const MisInmuebles = () => {
             </ScrollView>
 
             {inmuebles.length > 0 && (
-                <TouchableOpacity style={[styles.btnFlotante, { bottom: insets.bottom + 90 }]} onPress={nuevoInmueble}>
+                <AnimatedPressable
+                    style={[styles.btnFlotante, { bottom: insets.bottom + 90 }]}
+                    onPress={nuevoInmueble}
+                    scaleTo={0.92}
+                    accessibilityLabel="Agregar nuevo inmueble"
+                >
                     <MaterialCommunityIcons name="plus" size={26} color="#fff"/>
-                </TouchableOpacity>
+                </AnimatedPressable>
             )}
 
             <ConfirmModal 

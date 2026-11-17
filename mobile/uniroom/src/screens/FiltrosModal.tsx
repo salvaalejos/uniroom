@@ -1,9 +1,17 @@
-import React, { useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, TextInput, Modal, Dimensions, Platform } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { View, Text, StyleSheet, ScrollView, TextInput, Modal, Dimensions, Platform } from 'react-native';
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
+import Animated, {
+    useSharedValue,
+    useAnimatedStyle,
+    withSpring,
+    withTiming,
+} from 'react-native-reanimated';
 import { useTheme } from '../context/ThemeContext';
+import { useMotionConfig } from '../hooks/useMotionConfig';
+import { AnimatedPressable } from '../components/motion/AnimatedPressable';
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
+const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
 const SERVICIOS_ICONS: Record<string, string> = {
     "WiFi": "wifi",
@@ -33,9 +41,16 @@ export default function FiltrosModal({ visible, onApply, onClose, initialFilters
     const [servicios, setServicios] = useState<string[]>([]);
     const [restricciones, setRestricciones] = useState<string[]>([]);
     const [estrellasMin, setEstrellasMin] = useState(0);
-    const { colors, isDark } = useTheme();
+    const [isPrecioFocused, setIsPrecioFocused] = useState(false);
+    const [isDistanciaFocused, setIsDistanciaFocused] = useState(false);
 
-    React.useEffect(() => {
+    const { colors, isDark } = useTheme();
+    const { reduceMotion, springSmooth, timingFast } = useMotionConfig();
+
+    const overlayOpacity = useSharedValue(0);
+    const sheetTranslateY = useSharedValue(reduceMotion ? 0 : SCREEN_HEIGHT * 0.25);
+
+    useEffect(() => {
         if (visible && initialFilters) {
             setPrecioMax(initialFilters.precioMax === 99999 ? '' : initialFilters.precioMax?.toString() || '');
             setDistanciaChip(initialFilters.distanciaMax || 5);
@@ -50,16 +65,32 @@ export default function FiltrosModal({ visible, onApply, onClose, initialFilters
             setRestricciones([]);
             setEstrellasMin(0);
         }
-    }, [visible, initialFilters]);
+
+        if (visible) {
+            overlayOpacity.value = withTiming(1, timingFast);
+            sheetTranslateY.value = reduceMotion ? 0 : withSpring(0, springSmooth);
+        } else {
+            overlayOpacity.value = 0;
+            sheetTranslateY.value = reduceMotion ? 0 : SCREEN_HEIGHT * 0.25;
+        }
+    }, [visible, initialFilters, reduceMotion, springSmooth, timingFast]);
+
+    const overlayAnimatedStyle = useAnimatedStyle(() => ({
+        opacity: overlayOpacity.value,
+    }));
+
+    const sheetAnimatedStyle = useAnimatedStyle(() => ({
+        transform: [{ translateY: reduceMotion ? 0 : sheetTranslateY.value }],
+    }));
 
     const handleApply = () => {
         const distFinal = distanciaManual !== '' ? parseFloat(distanciaManual) : distanciaChip;
-        onApply({ 
-            precioMax: precioMax ? parseInt(precioMax) : 99999, 
-            distanciaMax: distFinal, 
-            servicios, 
+        onApply({
+            precioMax: precioMax ? parseInt(precioMax) : 99999,
+            distanciaMax: distFinal,
+            servicios,
             restricciones,
-            calificacionMin: estrellasMin
+            calificacionMin: estrellasMin,
         });
     };
 
@@ -72,32 +103,58 @@ export default function FiltrosModal({ visible, onApply, onClose, initialFilters
     };
 
     return (
-        <Modal visible={visible} animationType="slide" transparent={true}>
-            <View style={styles.overlay}>
-                <View style={[styles.container, { backgroundColor: colors.background }]}>
+        <Modal visible={visible} animationType="none" transparent={true} onRequestClose={onClose}>
+            <Animated.View
+                style={[styles.overlay, overlayAnimatedStyle]}
+                accessibilityViewIsModal={true}
+            >
+                <Animated.View
+                    style={[
+                        styles.container,
+                        { backgroundColor: colors.background },
+                        sheetAnimatedStyle,
+                    ]}
+                >
                     {/* Barra de arrastre visual */}
                     <View style={[styles.dragPill, { backgroundColor: isDark ? '#475569' : '#CBD5E1' }]} />
 
                     <View style={styles.header}>
-                        <Text style={[styles.titulo, { color: colors.textPrimary }]}>Filtros UniRoomie</Text>
-                        <TouchableOpacity onPress={onClose} style={styles.btnClose}>
+                        <Text style={[styles.titulo, { color: colors.textPrimary }]} accessibilityRole="header">
+                            Filtros UniRoomie
+                        </Text>
+                        <AnimatedPressable
+                            onPress={onClose}
+                            style={styles.btnClose}
+                            accessibilityLabel="Cerrar filtros"
+                        >
                             <MaterialCommunityIcons name="close" size={24} color={colors.textSecondary} />
-                        </TouchableOpacity>
+                        </AnimatedPressable>
                     </View>
 
                     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
-                        
                         {/* Precio Máximo */}
                         <Text style={[styles.label, { color: colors.textPrimary }]}>Precio Máximo (MXN)</Text>
-                        <View style={[styles.inputContainer, { backgroundColor: colors.cardBackground, borderColor: colors.border }]}>
+                        <View
+                            style={[
+                                styles.inputContainer,
+                                {
+                                    backgroundColor: colors.cardBackground,
+                                    borderColor: isPrecioFocused ? colors.buttonMain : colors.border,
+                                    borderWidth: isPrecioFocused ? 2 : 1,
+                                },
+                            ]}
+                        >
                             <Text style={[styles.currencySymbol, { color: colors.textSecondary }]}>$</Text>
-                            <TextInput 
-                                style={[styles.input, { color: colors.textPrimary }]} 
-                                placeholder="Ej: 4500" 
+                            <TextInput
+                                style={[styles.input, { color: colors.textPrimary }]}
+                                placeholder="Ej: 4500"
+                                accessibilityLabel="Precio máximo en pesos mexicanos"
                                 placeholderTextColor={colors.textSecondary}
-                                keyboardType="numeric" 
-                                value={precioMax} 
-                                onChangeText={setPrecioMax} 
+                                keyboardType="numeric"
+                                value={precioMax}
+                                onChangeText={setPrecioMax}
+                                onFocus={() => setIsPrecioFocused(true)}
+                                onBlur={() => setIsPrecioFocused(false)}
                             />
                         </View>
 
@@ -107,12 +164,16 @@ export default function FiltrosModal({ visible, onApply, onClose, initialFilters
                             {[1, 2, 3, 5].map(d => {
                                 const activo = distanciaChip === d && distanciaManual === '';
                                 return (
-                                    <TouchableOpacity 
-                                        key={d} 
+                                    <AnimatedPressable
+                                        key={d}
+                                        scaleTo={0.94}
+                                        accessibilityRole="button"
+                                        accessibilityState={{ selected: activo }}
+                                        accessibilityLabel={`Distancia máxima ${d} kilómetros`}
                                         style={[
-                                            styles.chip, 
-                                            { backgroundColor: colors.cardBackground, borderColor: colors.border }, 
-                                            activo && { backgroundColor: colors.buttonMain, borderColor: colors.buttonMain }
+                                            styles.chip,
+                                            { backgroundColor: colors.cardBackground, borderColor: colors.border },
+                                            activo && { backgroundColor: colors.buttonMain, borderColor: colors.buttonMain },
                                         ]}
                                         onPress={() => {
                                             if (activo) {
@@ -121,22 +182,36 @@ export default function FiltrosModal({ visible, onApply, onClose, initialFilters
                                                 setDistanciaChip(d);
                                                 setDistanciaManual('');
                                             }
-                                        }}>
-                                        <Text style={[styles.chipText, { color: colors.textSecondary }, activo && styles.whiteText]}>{d} km</Text>
-                                    </TouchableOpacity>
-                                )
+                                        }}
+                                    >
+                                        <Text style={[styles.chipText, { color: colors.textSecondary }, activo && styles.whiteText]}>
+                                            {d} km
+                                        </Text>
+                                    </AnimatedPressable>
+                                );
                             })}
                         </View>
 
                         <View style={styles.manualContainer}>
                             <Text style={[styles.manualLabel, { color: colors.textSecondary }]}>O escribe km:</Text>
-                            <TextInput 
-                                style={[styles.inputManual, { backgroundColor: colors.cardBackground, color: colors.textPrimary, borderColor: colors.border }, distanciaManual !== '' && { borderColor: colors.buttonMain }]} 
-                                placeholder="1.5 km" 
+                            <TextInput
+                                style={[
+                                    styles.inputManual,
+                                    {
+                                        backgroundColor: colors.cardBackground,
+                                        color: colors.textPrimary,
+                                        borderColor: isDistanciaFocused || distanciaManual !== '' ? colors.buttonMain : colors.border,
+                                        borderWidth: isDistanciaFocused ? 2 : 1,
+                                    },
+                                ]}
+                                placeholder="1.5 km"
+                                accessibilityLabel="Distancia personalizada en kilómetros"
                                 placeholderTextColor={colors.textSecondary}
-                                keyboardType="numeric" 
-                                value={distanciaManual} 
-                                onChangeText={setDistanciaManual} 
+                                keyboardType="numeric"
+                                value={distanciaManual}
+                                onChangeText={setDistanciaManual}
+                                onFocus={() => setIsDistanciaFocused(true)}
+                                onBlur={() => setIsDistanciaFocused(false)}
                             />
                         </View>
 
@@ -146,76 +221,106 @@ export default function FiltrosModal({ visible, onApply, onClose, initialFilters
                             {[1, 2, 3, 4, 5].map(s => {
                                 const activo = estrellasMin === s;
                                 return (
-                                    <TouchableOpacity 
-                                        key={s} 
+                                    <AnimatedPressable
+                                        key={s}
+                                        scaleTo={0.94}
+                                        accessibilityRole="button"
+                                        accessibilityState={{ selected: activo }}
+                                        accessibilityLabel={`Mínimo ${s} estrellas`}
                                         style={[
-                                            styles.chip, 
-                                            { backgroundColor: colors.cardBackground, borderColor: colors.border }, 
-                                            activo && { backgroundColor: colors.buttonMain, borderColor: colors.buttonMain }
-                                        ]} 
+                                            styles.chip,
+                                            { backgroundColor: colors.cardBackground, borderColor: colors.border },
+                                            activo && { backgroundColor: colors.buttonMain, borderColor: colors.buttonMain },
+                                        ]}
                                         onPress={() => setEstrellasMin(prev => prev === s ? 0 : s)}
                                     >
                                         <View style={styles.starContainer}>
-                                            <Text style={[styles.chipText, { color: colors.textSecondary }, activo && styles.whiteText]}>{s}</Text>
+                                            <Text style={[styles.chipText, { color: colors.textSecondary }, activo && styles.whiteText]}>
+                                                {s}
+                                            </Text>
                                             <MaterialCommunityIcons name="star" size={14} color={activo ? "#fff" : "#f39c12"} />
                                         </View>
-                                    </TouchableOpacity>
-                                )
+                                    </AnimatedPressable>
+                                );
                             })}
                         </View>
 
-                        {/* Servicios / Amenidades (Estilo Arrendador) */}
+                        {/* Servicios / Amenidades */}
                         <Text style={[styles.label, { color: colors.textPrimary }]}>Servicios incluidos</Text>
                         <View style={styles.cardsGrid}>
                             {SERVICIOS_DISPONIBLES.map(s => {
                                 const activo = servicios.includes(s);
                                 return (
-                                    <TouchableOpacity 
-                                        key={s} 
+                                    <AnimatedPressable
+                                        key={s}
+                                        scaleTo={0.94}
+                                        accessibilityRole="checkbox"
+                                        accessibilityState={{ checked: activo }}
+                                        accessibilityLabel={`Servicio ${s}`}
                                         style={[
-                                            styles.cardUI, 
+                                            styles.cardUI,
                                             { backgroundColor: isDark ? colors.cardBackground : "#FFF", borderColor: colors.border },
-                                            activo && { borderColor: colors.buttonMain, backgroundColor: isDark ? colors.cardBackground : '#EBF5FB' }
-                                        ]} 
+                                            activo && { borderColor: colors.buttonMain, backgroundColor: isDark ? colors.cardBackground : '#EBF5FB' },
+                                        ]}
                                         onPress={() => toggleServicio(s)}
                                     >
-                                        <MaterialCommunityIcons name={SERVICIOS_ICONS[s] || "check-circle"} size={28} color={activo ? colors.buttonMain : colors.textSecondary} />
-                                        <Text style={[styles.cardUITexto, { color: colors.textSecondary }, activo && { color: colors.buttonMain }]}>{s}</Text>
-                                    </TouchableOpacity>
-                                )
+                                        <MaterialCommunityIcons
+                                            name={(SERVICIOS_ICONS[s] || "check-circle") as any}
+                                            size={28}
+                                            color={activo ? colors.buttonMain : colors.textSecondary}
+                                        />
+                                        <Text style={[styles.cardUITexto, { color: colors.textSecondary }, activo && { color: colors.buttonMain }]}>
+                                            {s}
+                                        </Text>
+                                    </AnimatedPressable>
+                                );
                             })}
                         </View>
 
-                        {/* Restricciones (Estilo Arrendador) */}
+                        {/* Restricciones */}
                         <Text style={[styles.label, { color: colors.textPrimary }]}>Restricciones</Text>
                         <View style={styles.cardsGrid}>
                             {RESTRICCIONES_LISTA.map(r => {
                                 const activo = restricciones.includes(r);
                                 return (
-                                    <TouchableOpacity 
-                                        key={r} 
+                                    <AnimatedPressable
+                                        key={r}
+                                        scaleTo={0.94}
+                                        accessibilityRole="checkbox"
+                                        accessibilityState={{ checked: activo }}
+                                        accessibilityLabel={`Restricción ${r}`}
                                         style={[
-                                            styles.cardUI, 
+                                            styles.cardUI,
                                             { backgroundColor: isDark ? colors.cardBackground : "#FFF", borderColor: colors.border },
-                                            activo && { borderColor: '#E74C3C', backgroundColor: isDark ? colors.cardBackground : '#FDEAEA' }
-                                        ]} 
+                                            activo && { borderColor: '#E74C3C', backgroundColor: isDark ? colors.cardBackground : '#FDEAEA' },
+                                        ]}
                                         onPress={() => toggleRestriccion(r)}
                                     >
-                                        <MaterialCommunityIcons name={RESTRICCIONES_ICONS[r] || "cancel"} size={28} color={activo ? '#E74C3C' : colors.textSecondary} />
-                                        <Text style={[styles.cardUITexto, { color: colors.textSecondary }, activo && { color: '#E74C3C' }]}>{r}</Text>
-                                    </TouchableOpacity>
-                                )
+                                        <MaterialCommunityIcons
+                                            name={(RESTRICCIONES_ICONS[r] || "cancel") as any}
+                                            size={28}
+                                            color={activo ? '#E74C3C' : colors.textSecondary}
+                                        />
+                                        <Text style={[styles.cardUITexto, { color: colors.textSecondary }, activo && { color: '#E74C3C' }]}>
+                                            {r}
+                                        </Text>
+                                    </AnimatedPressable>
+                                );
                             })}
                         </View>
-
                     </ScrollView>
+
                     <View style={[styles.footer, { borderTopColor: colors.border, backgroundColor: colors.background }]}>
-                        <TouchableOpacity style={[styles.btnAplicar, { backgroundColor: colors.buttonMain }]} onPress={handleApply}>
+                        <AnimatedPressable
+                            style={[styles.btnAplicar, { backgroundColor: colors.buttonMain }]}
+                            onPress={handleApply}
+                            accessibilityLabel="Aplicar Filtros"
+                        >
                             <Text style={styles.btnText}>Aplicar Filtros</Text>
-                        </TouchableOpacity>
+                        </AnimatedPressable>
                     </View>
-                </View>
-            </View>
+                </Animated.View>
+            </Animated.View>
         </Modal>
     );
 }
@@ -226,7 +331,7 @@ const styles = StyleSheet.create({
     dragPill: { width: 36, height: 5, borderRadius: 2.5, alignSelf: 'center', marginTop: 12 },
     header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 24, paddingTop: 16, paddingBottom: 12 },
     titulo: { fontSize: 22, fontWeight: 'bold' },
-    btnClose: { padding: 4 },
+    btnClose: { padding: 4, borderRadius: 12 },
     scrollContent: { paddingHorizontal: 24, paddingBottom: 100 },
     label: { fontWeight: 'bold', fontSize: 16, marginTop: 24, marginBottom: 12 },
     inputContainer: { flexDirection: 'row', alignItems: 'center', borderRadius: 12, borderWidth: 1, paddingHorizontal: 16, height: 54 },
@@ -247,7 +352,7 @@ const styles = StyleSheet.create({
         marginTop: 4,
     },
     cardUI: {
-        width: (SCREEN_WIDTH - 48 - 24) / 3, // 3 columns adjusting to paddingHorizontal 24
+        width: (SCREEN_WIDTH - 48 - 24) / 3,
         height: 90,
         borderRadius: 16,
         borderWidth: 1.5,
@@ -263,5 +368,5 @@ const styles = StyleSheet.create({
     },
     footer: { paddingHorizontal: 24, paddingTop: 16, borderTopWidth: 1 },
     btnAplicar: { padding: 16, borderRadius: 14, alignItems: 'center' },
-    btnText: { color: '#fff', fontSize: 16, fontWeight: 'bold' }
+    btnText: { color: '#fff', fontSize: 16, fontWeight: 'bold' },
 });

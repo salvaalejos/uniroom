@@ -35,6 +35,7 @@
     "expo-status-bar": "~55.0.5",
     "expo-video": "~55.0.15",
     "express": "^5.2.1",
+    "framer-motion": "^14.14.0",
     "mapbox-gl": "^2.15.0",
     "memo": "^1.0.1",
     "react": "19.2.0",

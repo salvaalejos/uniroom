@@ -1,7 +1,16 @@
-import React, { createContext, useContext, useState, useRef, useEffect } from 'react';
-import { Modal, View, Text, StyleSheet, TouchableOpacity, Animated, Dimensions } from 'react-native';
+import React, { createContext, useContext, useState, useEffect } from 'react';
+import { Modal, View, Text, StyleSheet } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import Animated, {
+    useSharedValue,
+    useAnimatedStyle,
+    withSpring,
+    withTiming,
+    withSequence,
+} from 'react-native-reanimated';
 import { useTheme } from './ThemeContext';
+import { useMotionConfig } from '../hooks/useMotionConfig';
+import { AnimatedPressable } from '../components/motion/AnimatedPressable';
 
 export type CustomAlertOptions = {
     title: string;
@@ -22,14 +31,17 @@ const AlertContext = createContext<AlertContextType | undefined>(undefined);
 
 export const AlertProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
     const { colors, isDark } = useTheme();
+    const { reduceMotion, springSmooth, springBouncy, timingFast } = useMotionConfig();
     const [visible, setVisible] = useState(false);
     const [options, setOptions] = useState<CustomAlertOptions>({
         title: '',
         message: '',
         type: 'info',
     });
-    const scaleAnim = useRef(new Animated.Value(0.9)).current;
-    const fadeAnim = useRef(new Animated.Value(0)).current;
+
+    const scale = useSharedValue(reduceMotion ? 1 : 0.9);
+    const opacity = useSharedValue(0);
+    const iconScale = useSharedValue(reduceMotion ? 1 : 0.8);
 
     const showAlert = (optsOrTitle: CustomAlertOptions | string, msg?: string) => {
         if (typeof optsOrTitle === 'string') {
@@ -45,46 +57,55 @@ export const AlertProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     };
 
     const hideAlert = () => {
-        Animated.parallel([
-            Animated.timing(scaleAnim, {
-                toValue: 0.9,
-                duration: 150,
-                useNativeDriver: true,
-            }),
-            Animated.timing(fadeAnim, {
-                toValue: 0,
-                duration: 150,
-                useNativeDriver: true,
-            }),
-        ]).start(() => {
+        if (reduceMotion) {
             setVisible(false);
-        });
+            return;
+        }
+        opacity.value = withTiming(0, { duration: 140 });
+        scale.value = withTiming(0.92, { duration: 140 });
+        setTimeout(() => {
+            setVisible(false);
+        }, 145);
     };
 
     useEffect(() => {
         if (visible) {
-            Animated.parallel([
-                Animated.spring(scaleAnim, {
-                    toValue: 1,
-                    friction: 7,
-                    tension: 60,
-                    useNativeDriver: true,
-                }),
-                Animated.timing(fadeAnim, {
-                    toValue: 1,
-                    duration: 200,
-                    useNativeDriver: true,
-                }),
-            ]).start();
+            opacity.value = withTiming(1, timingFast);
+            if (reduceMotion) {
+                scale.value = 1;
+                iconScale.value = 1;
+            } else {
+                scale.value = withSpring(1, springSmooth);
+                iconScale.value = withSequence(
+                    withSpring(1.12, springBouncy),
+                    withSpring(1, springSmooth)
+                );
+            }
         }
-    }, [visible]);
+    }, [visible, reduceMotion, springSmooth, springBouncy, timingFast]);
+
+    const overlayAnimatedStyle = useAnimatedStyle(() => ({
+        opacity: opacity.value,
+    }));
+
+    const boxAnimatedStyle = useAnimatedStyle(() => ({
+        transform: [{ scale: reduceMotion ? 1 : scale.value }],
+    }));
+
+    const iconAnimatedStyle = useAnimatedStyle(() => ({
+        transform: [{ scale: reduceMotion ? 1 : iconScale.value }],
+    }));
 
     const getIcon = () => {
         switch (options.type) {
-            case 'success': return { name: 'check-circle', color: colors.success };
-            case 'error': return { name: 'alert-circle', color: colors.error };
-            case 'warning': return { name: 'alert', color: '#F39C12' };
-            default: return { name: 'information', color: colors.buttonMain };
+            case 'success':
+                return { name: 'check-circle', color: colors.success };
+            case 'error':
+                return { name: 'alert-circle', color: colors.error };
+            case 'warning':
+                return { name: 'alert', color: '#F39C12' };
+            default:
+                return { name: 'information', color: colors.buttonMain };
         }
     };
 
@@ -94,39 +115,67 @@ export const AlertProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         <AlertContext.Provider value={{ showAlert }}>
             {children}
             <Modal transparent visible={visible} animationType="none" onRequestClose={hideAlert}>
-                <Animated.View style={[styles.overlay, { opacity: fadeAnim }]}>
-                    <Animated.View style={[
-                        styles.alertBox,
-                        { backgroundColor: colors.cardBackground, transform: [{ scale: scaleAnim }] }
-                    ]}>
-                        <View style={styles.iconContainer}>
-                            <MaterialCommunityIcons name={iconData.name as any} size={48} color={iconData.color} />
-                        </View>
-                        
-                        <Text style={[styles.title, { color: colors.textPrimary }]}>{options.title}</Text>
-                        <Text style={[styles.message, { color: colors.textSecondary }]}>{options.message}</Text>
-                        
+                <Animated.View
+                    style={[styles.overlay, overlayAnimatedStyle]}
+                    accessibilityViewIsModal={true}
+                    accessibilityLiveRegion="assertive"
+                >
+                    <Animated.View
+                        style={[
+                            styles.alertBox,
+                            { backgroundColor: colors.cardBackground },
+                            boxAnimatedStyle,
+                        ]}
+                    >
+                        <Animated.View style={[styles.iconContainer, iconAnimatedStyle]}>
+                            <MaterialCommunityIcons
+                                name={iconData.name as any}
+                                size={48}
+                                color={iconData.color}
+                            />
+                        </Animated.View>
+
+                        <Text
+                            style={[styles.title, { color: colors.textPrimary }]}
+                            accessibilityRole="header"
+                        >
+                            {options.title}
+                        </Text>
+                        <Text style={[styles.message, { color: colors.textSecondary }]}>
+                            {options.message}
+                        </Text>
+
                         <View style={styles.buttonContainer}>
                             {options.showCancel && (
-                                <TouchableOpacity 
-                                    style={[styles.button, styles.cancelButton, { backgroundColor: isDark ? colors.backgroundSecondary : '#EEF4FF' }]} 
+                                <AnimatedPressable
+                                    style={[
+                                        styles.button,
+                                        styles.cancelButton,
+                                        { backgroundColor: isDark ? colors.backgroundSecondary : '#EEF4FF' },
+                                    ]}
+                                    accessibilityLabel={options.cancelText || 'Cancelar'}
                                     onPress={() => {
                                         if (options.onCancel) options.onCancel();
                                         hideAlert();
                                     }}
                                 >
-                                    <Text style={[styles.buttonText, { color: colors.textSecondary }]}>{options.cancelText || 'Cancelar'}</Text>
-                                </TouchableOpacity>
+                                    <Text style={[styles.buttonText, { color: colors.textSecondary }]}>
+                                        {options.cancelText || 'Cancelar'}
+                                    </Text>
+                                </AnimatedPressable>
                             )}
-                            <TouchableOpacity 
-                                style={[styles.button, { backgroundColor: colors.buttonMain }]} 
+                            <AnimatedPressable
+                                style={[styles.button, { backgroundColor: colors.buttonMain }]}
+                                accessibilityLabel={options.confirmText || 'Aceptar'}
                                 onPress={() => {
                                     if (options.onConfirm) options.onConfirm();
                                     hideAlert();
                                 }}
                             >
-                                <Text style={[styles.buttonText, { color: '#fff' }]}>{options.confirmText || 'Aceptar'}</Text>
-                            </TouchableOpacity>
+                                <Text style={[styles.buttonText, { color: '#fff' }]}>
+                                    {options.confirmText || 'Aceptar'}
+                                </Text>
+                            </AnimatedPressable>
                         </View>
                     </Animated.View>
                 </Animated.View>
@@ -196,5 +245,5 @@ const styles = StyleSheet.create({
     buttonText: {
         fontSize: 15,
         fontWeight: '700',
-    }
+    },
 });

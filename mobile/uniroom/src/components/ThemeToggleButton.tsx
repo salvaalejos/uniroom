@@ -1,23 +1,83 @@
-import React from 'react';
-import { TouchableOpacity, StyleSheet } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { Pressable, StyleSheet, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import Animated, {
+    useSharedValue,
+    useAnimatedStyle,
+    withSpring,
+    withSequence,
+} from 'react-native-reanimated';
 import { useTheme } from '../context/ThemeContext';
+import { useMotionConfig } from '../hooks/useMotionConfig';
 
 export default function ThemeToggleButton({ style }: { style?: any }) {
     const { isDark, toggleTheme, colors } = useTheme();
+    const { reduceMotion, springBouncy, springSnappy } = useMotionConfig();
+    const [isFocused, setIsFocused] = useState(false);
+
+    const rotation = useSharedValue(isDark ? 180 : 0);
+    const scale = useSharedValue(1);
+
+    useEffect(() => {
+        if (reduceMotion) {
+            rotation.value = 0;
+            scale.value = 1;
+            return;
+        }
+        rotation.value = withSpring(isDark ? 180 : 0, springBouncy);
+        scale.value = withSequence(
+            withSpring(1.16, springSnappy),
+            withSpring(1, springBouncy)
+        );
+    }, [isDark, reduceMotion, springBouncy, springSnappy]);
+
+    const iconAnimatedStyle = useAnimatedStyle(() => ({
+        transform: [
+            { rotate: `${reduceMotion ? 0 : rotation.value}deg` },
+            { scale: reduceMotion ? 1 : scale.value },
+        ],
+    }));
 
     return (
-        <TouchableOpacity 
-            style={[styles.button, { backgroundColor: colors.cardBackground, borderColor: colors.border }, style]} 
+        <Pressable
+            accessible={true}
+            accessibilityRole="switch"
+            accessibilityLabel={isDark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
+            accessibilityState={{ checked: isDark }}
             onPress={toggleTheme}
-            activeOpacity={0.7}
+            onPressIn={() => {
+                if (!reduceMotion) {
+                    scale.value = withSpring(0.9, springSnappy);
+                }
+            }}
+            onPressOut={() => {
+                if (!reduceMotion) {
+                    scale.value = withSpring(1, springSnappy);
+                }
+            }}
+            onFocus={() => setIsFocused(true)}
+            onBlur={() => setIsFocused(false)}
+            style={[
+                styles.button,
+                {
+                    backgroundColor: colors.cardBackground,
+                    borderColor: isFocused ? colors.accent : colors.border,
+                    borderWidth: isFocused ? 2 : 1,
+                },
+                isFocused && Platform.OS === 'web'
+                    ? ({ outlineColor: colors.accent, outlineStyle: 'solid', outlineWidth: 2 } as any)
+                    : null,
+                style,
+            ]}
         >
-            <Ionicons 
-                name={isDark ? "sunny" : "moon"} 
-                size={24} 
-                color={isDark ? "#F1C40F" : "#2C3E50"} 
-            />
-        </TouchableOpacity>
+            <Animated.View style={iconAnimatedStyle}>
+                <Ionicons
+                    name={isDark ? 'sunny' : 'moon'}
+                    size={24}
+                    color={isDark ? '#F1C40F' : '#2C3E50'}
+                />
+            </Animated.View>
+        </Pressable>
     );
 }
 
@@ -34,5 +94,5 @@ const styles = StyleSheet.create({
         shadowOpacity: 0.1,
         shadowRadius: 4,
         elevation: 3,
-    }
+    },
 });

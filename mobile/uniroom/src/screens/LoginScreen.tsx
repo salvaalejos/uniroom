@@ -13,11 +13,21 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import Animated, {
+    useSharedValue,
+    useAnimatedStyle,
+    withSequence,
+    withTiming,
+    withSpring,
+} from 'react-native-reanimated';
 import { useTheme } from '../context/ThemeContext';
 import ThemeToggleButton from '../components/ThemeToggleButton';
 import { API_BASE_URL } from '../config';
 import { useMutation } from '@tanstack/react-query';
 import { validarEmailCliente } from '../utils/validation';
+import { useMotionConfig } from '../hooks/useMotionConfig';
+import { FadeInView } from '../components/motion/FadeInView';
+import { AnimatedPressable } from '../components/motion/AnimatedPressable';
 
 type AuthenticatedUser = {
     name: string;
@@ -56,6 +66,44 @@ export default function LoginScreen({ navigation }: any) {
     const [lockoutSeconds, setLockoutSeconds] = useState(0);
 
     const { colors, isDark } = useTheme();
+    const { reduceMotion, springSnappy } = useMotionConfig();
+
+    const shakeOffset = useSharedValue(0);
+    const emailFocusScale = useSharedValue(1);
+    const passwordFocusScale = useSharedValue(1);
+
+    const triggerErrorShake = () => {
+        if (reduceMotion) return;
+        shakeOffset.value = withSequence(
+            withTiming(-8, { duration: 50 }),
+            withTiming(8, { duration: 50 }),
+            withTiming(-6, { duration: 50 }),
+            withTiming(6, { duration: 50 }),
+            withTiming(0, { duration: 50 })
+        );
+    };
+
+    useEffect(() => {
+        if (reduceMotion) {
+            emailFocusScale.value = 1;
+            passwordFocusScale.value = 1;
+            return;
+        }
+        emailFocusScale.value = withSpring(isEmailFocused ? 1.012 : 1, springSnappy);
+        passwordFocusScale.value = withSpring(isPasswordFocused ? 1.012 : 1, springSnappy);
+    }, [isEmailFocused, isPasswordFocused, reduceMotion, springSnappy]);
+
+    const formShakeStyle = useAnimatedStyle(() => ({
+        transform: [{ translateX: reduceMotion ? 0 : shakeOffset.value }],
+    }));
+
+    const emailContainerAnimStyle = useAnimatedStyle(() => ({
+        transform: [{ scale: reduceMotion ? 1 : emailFocusScale.value }],
+    }));
+
+    const passwordContainerAnimStyle = useAnimatedStyle(() => ({
+        transform: [{ scale: reduceMotion ? 1 : passwordFocusScale.value }],
+    }));
 
     const loginEndpoint = useMemo(() => `${API_BASE_URL}/auth/login`, []);
 
@@ -208,6 +256,7 @@ export default function LoginScreen({ navigation }: any) {
 
             setAuthenticatedUser(null);
             setErrorMessage(errorData || 'Ocurrió un error de conexión.');
+            triggerErrorShake();
         }
     });
 
@@ -215,6 +264,7 @@ export default function LoginScreen({ navigation }: any) {
         if (lockoutSeconds > 0) return;
         setErrorMessage('');
         if (!validateFields()) {
+            triggerErrorShake();
             return;
         }
         loginMutation.mutate();
@@ -226,20 +276,21 @@ export default function LoginScreen({ navigation }: any) {
             style={[styles.container, { backgroundColor: colors.background }]}
         >
             <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'space-between' }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-                <View style={styles.formContainer}>
-                    <View style={styles.headerContainer}>
+                <Animated.View style={[styles.formContainer, formShakeStyle]}>
+                    <FadeInView delay={20} translateY={14} scaleFrom={0.96} style={styles.headerContainer}>
                         <Image 
                             source={isDark ? require('../../assets/dark-theme-logo.png') : require('../../assets/light-theme-logo.png')}
                             style={styles.logo}
                             resizeMode="contain"
+                            accessibilityLabel="Logo de UniRoomie"
                         />
-                        <Text style={[styles.title, { color: colors.textPrimary }]}>UniRoomie</Text>
+                        <Text style={[styles.title, { color: colors.textPrimary }]} accessibilityRole="header">UniRoomie</Text>
                         <Text style={[styles.slogan, { color: colors.textSecondary }]}>Sin preocuparse de donde vivir</Text>
-                    </View>
+                    </FadeInView>
 
                     {/* Campo Correo Electrónico */}
-                    <View style={styles.fieldWrapper}>
-                        <View style={[
+                    <FadeInView delay={80} translateY={12} style={styles.fieldWrapper}>
+                        <Animated.View style={[
                             styles.inputContainer,
                             {
                                 backgroundColor: colors.cardBackground,
@@ -248,12 +299,18 @@ export default function LoginScreen({ navigation }: any) {
                                     : isEmailFocused
                                     ? colors.buttonMain
                                     : colors.border,
-                                borderWidth: fieldErrors.email || isEmailFocused ? 1.5 : 1
-                            }
+                                borderWidth: fieldErrors.email || isEmailFocused ? 2 : 1,
+                                shadowColor: isEmailFocused ? colors.buttonMain : 'transparent',
+                                shadowOpacity: isEmailFocused ? 0.14 : 0,
+                                shadowRadius: 8,
+                                shadowOffset: { width: 0, height: 2 },
+                            },
+                            emailContainerAnimStyle,
                         ]}>
                             <TextInput
                                 style={[styles.inputField, { color: colors.textPrimary }]}
                                 placeholder="Correo electrónico"
+                                accessibilityLabel="Correo electrónico"
                                 placeholderTextColor={colors.textSecondary}
                                 keyboardType="email-address"
                                 autoCapitalize="none"
@@ -282,18 +339,18 @@ export default function LoginScreen({ navigation }: any) {
                                     <Ionicons name="alert-circle" size={20} color={colors.error} />
                                 </View>
                             )}
-                        </View>
+                        </Animated.View>
                         {fieldErrors.email ? (
-                            <View style={styles.fieldErrorRow}>
+                            <FadeInView duration={160} translateY={4} style={styles.fieldErrorRow} accessibilityLiveRegion="polite">
                                 <Ionicons name="information-circle-outline" size={15} color={colors.error} />
                                 <Text style={[styles.fieldErrorText, { color: colors.error }]}>{fieldErrors.email}</Text>
-                            </View>
+                            </FadeInView>
                         ) : null}
-                    </View>
+                    </FadeInView>
 
                     {/* Campo Contraseña */}
-                    <View style={styles.fieldWrapper}>
-                        <View style={[
+                    <FadeInView delay={130} translateY={12} style={styles.fieldWrapper}>
+                        <Animated.View style={[
                             styles.inputContainer, 
                             { 
                                 backgroundColor: colors.cardBackground, 
@@ -302,13 +359,19 @@ export default function LoginScreen({ navigation }: any) {
                                     : isPasswordFocused
                                     ? colors.buttonMain
                                     : colors.border,
-                                borderWidth: fieldErrors.password || isPasswordFocused ? 1.5 : 1
-                            }
+                                borderWidth: fieldErrors.password || isPasswordFocused ? 2 : 1,
+                                shadowColor: isPasswordFocused ? colors.buttonMain : 'transparent',
+                                shadowOpacity: isPasswordFocused ? 0.14 : 0,
+                                shadowRadius: 8,
+                                shadowOffset: { width: 0, height: 2 },
+                            },
+                            passwordContainerAnimStyle,
                         ]}>
                             <TextInput
                                 style={[styles.inputField, { color: colors.textPrimary }]}
                                 placeholderTextColor={colors.textSecondary}
                                 placeholder="Contraseña"
+                                accessibilityLabel="Contraseña"
                                 secureTextEntry={!showPassword}
                                 maxLength={128}
                                 value={password}
@@ -325,61 +388,71 @@ export default function LoginScreen({ navigation }: any) {
                                     setIsPasswordFocused(false);
                                 }}
                             />
-                            <TouchableOpacity onPress={() => setShowPassword(!showPassword)} style={styles.eyeIconContainer}>
+                            <TouchableOpacity
+                                onPress={() => setShowPassword(!showPassword)}
+                                style={styles.eyeIconContainer}
+                                accessibilityRole="button"
+                                accessibilityLabel={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
+                            >
                                 <Ionicons name={showPassword ? "eye-off-outline" : "eye-outline"} size={22} color={fieldErrors.password ? colors.error : colors.textSecondary} />
                             </TouchableOpacity>
-                        </View>
+                        </Animated.View>
                         {fieldErrors.password ? (
-                            <View style={styles.fieldErrorRow}>
+                            <FadeInView duration={160} translateY={4} style={styles.fieldErrorRow} accessibilityLiveRegion="polite">
                                 <Ionicons name="information-circle-outline" size={15} color={colors.error} />
                                 <Text style={[styles.fieldErrorText, { color: colors.error }]}>{fieldErrors.password}</Text>
-                            </View>
+                            </FadeInView>
                         ) : null}
-                    </View>
+                    </FadeInView>
 
-                    <TouchableOpacity
-                        style={[
-                            styles.loginButton,
-                            { backgroundColor: lockoutSeconds > 0 ? colors.textSecondary : colors.buttonMain }
-                        ]}
-                        onPress={handleLogin}
-                        disabled={loginMutation.isPending || lockoutSeconds > 0}
-                    >
-                        {loginMutation.isPending ? (
-                            <ActivityIndicator color={colors.buttonText} />
-                        ) : lockoutSeconds > 0 ? (
-                            <Text style={[styles.loginButtonText, { color: colors.buttonText }]}>
-                                Bloqueado ({lockoutSeconds}s)
-                            </Text>
-                        ) : (
-                            <Text style={[styles.loginButtonText, { color: colors.buttonText }]}>Iniciar sesión</Text>
-                        )}
-                    </TouchableOpacity>
+                    <FadeInView delay={180} translateY={12}>
+                        <AnimatedPressable
+                            style={[
+                                styles.loginButton,
+                                { backgroundColor: lockoutSeconds > 0 ? colors.textSecondary : colors.buttonMain }
+                            ]}
+                            onPress={handleLogin}
+                            disabled={loginMutation.isPending || lockoutSeconds > 0}
+                            accessibilityLabel="Iniciar sesión"
+                        >
+                            {loginMutation.isPending ? (
+                                <ActivityIndicator color={colors.buttonText} />
+                            ) : lockoutSeconds > 0 ? (
+                                <Text style={[styles.loginButtonText, { color: colors.buttonText }]}>
+                                    Bloqueado ({lockoutSeconds}s)
+                                </Text>
+                            ) : (
+                                <Text style={[styles.loginButtonText, { color: colors.buttonText }]}>Iniciar sesión</Text>
+                            )}
+                        </AnimatedPressable>
+                    </FadeInView>
 
                     {lockoutSeconds > 0 ? (
-                        <View style={[styles.errorContainer, { backgroundColor: colors.errorBackground, borderColor: colors.error }]}>
+                        <FadeInView duration={180} translateY={6} style={[styles.errorContainer, { backgroundColor: colors.errorBackground, borderColor: colors.error }]} accessibilityLiveRegion="assertive">
                             <Ionicons name="lock-closed" size={20} color={colors.error} />
                             <Text style={[styles.errorTextUI, { color: colors.error }]}>
                                 Demasiados intentos fallidos. Espera {lockoutSeconds} segundos para volver a intentar.
                             </Text>
-                        </View>
+                        </FadeInView>
                     ) : errorMessage ? (
-                        <View style={[styles.errorContainer, { backgroundColor: colors.errorBackground, borderColor: colors.error }]}>
+                        <FadeInView duration={180} translateY={6} style={[styles.errorContainer, { backgroundColor: colors.errorBackground, borderColor: colors.error }]} accessibilityLiveRegion="assertive">
                             <Ionicons name="alert-circle" size={20} color={colors.error} />
                             <Text style={[styles.errorTextUI, { color: colors.error }]}>{errorMessage}</Text>
-                        </View>
+                        </FadeInView>
                     ) : null}
 
-                    <TouchableOpacity onPress={() => navigation.navigate('ForgotPassword')}>
-                        <Text style={[styles.forgotPasswordText, { color: colors.buttonMain }]}>¿Olvidaste tu contraseña?</Text>
-                    </TouchableOpacity>
-                </View>
-                <View style={styles.footerContainer}>
+                    <FadeInView delay={220} translateY={8}>
+                        <TouchableOpacity onPress={() => navigation.navigate('ForgotPassword')} accessibilityRole="button">
+                            <Text style={[styles.forgotPasswordText, { color: colors.buttonMain }]}>¿Olvidaste tu contraseña?</Text>
+                        </TouchableOpacity>
+                    </FadeInView>
+                </Animated.View>
+                <FadeInView delay={260} translateY={8} style={styles.footerContainer}>
                     <Text style={[styles.footerText, { color: colors.textSecondary }]}>¿Eres nuevo aquí? </Text>
-                    <TouchableOpacity onPress={() => navigation.navigate('Register')}>
+                    <TouchableOpacity onPress={() => navigation.navigate('Register')} accessibilityRole="button">
                         <Text style={[styles.registerText, { color: colors.buttonMain }]}>Regístrate</Text>
                     </TouchableOpacity>
-                </View>
+                </FadeInView>
             </ScrollView>
             <View style={styles.bottomRightButtonContainer}>
                 <ThemeToggleButton />

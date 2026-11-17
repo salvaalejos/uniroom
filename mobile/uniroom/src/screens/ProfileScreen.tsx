@@ -19,6 +19,8 @@ import { useTheme } from '../context/ThemeContext';
 import ThemeToggleButton from '../components/ThemeToggleButton';
 import { API_BASE_URL } from '../config';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { FadeInView } from '../components/motion/FadeInView';
+import { AnimatedPressable } from '../components/motion/AnimatedPressable';
 
 export default function ProfileScreen({ navigation, route }: any) {
     const [showTransactions, setShowTransactions] = useState(false);
@@ -172,17 +174,17 @@ export default function ProfileScreen({ navigation, route }: any) {
         <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
             <ScrollView contentContainerStyle={styles.scrollContent}>
                 {/* Header con Foto y Rating */}
-                <View style={styles.header}>
-                    <Image source={imagenPerfil} style={[styles.profilePic, { borderColor: colors.cardBackground }]} />
-                    <Text style={[styles.userName, { color: colors.textPrimary }]}>{userData.nombre + " " + userData.apellidos}</Text>
-                    <View style={[styles.ratingBadge, { backgroundColor: isDark ? colors.cardBackground : '#0F2C4F' }]}>
+                <FadeInView delay={20} translateY={12} scaleFrom={0.96} style={styles.header}>
+                    <Image source={imagenPerfil} style={[styles.profilePic, { borderColor: colors.cardBackground }]} accessibilityLabel="Foto de perfil" />
+                    <Text style={[styles.userName, { color: colors.textPrimary }]} accessibilityRole="header">{userData.nombre + " " + userData.apellidos}</Text>
+                    <View style={[styles.ratingBadge, { backgroundColor: isDark ? colors.cardBackground : '#0F2C4F' }]} accessible={true} accessibilityLabel={`Calificación de usuario: ${userData.rating > 0 ? userData.rating : 0} estrellas`}>
                         <Text style={styles.ratingText}>{userData.rating > 0 ? userData.rating : "0"}</Text>
                         <Ionicons name="star" size={16} color="#FFD700" />
                     </View>
-                </View>
+                </FadeInView>
 
                 {/* Contenedor de Información */}
-                <View style={[styles.card, { backgroundColor: colors.cardBackground }]}>
+                <FadeInView delay={80} translateY={12} style={[styles.card, { backgroundColor: colors.cardBackground }]}>
                     <InfoRow 
                         icon="account-outline" 
                         label="Rol" 
@@ -203,43 +205,53 @@ export default function ProfileScreen({ navigation, route }: any) {
                         label="Teléfono" 
                         value={userData.numero_contacto} 
                     />
-                </View>
-                <TouchableOpacity 
-                    style={[styles.editButton, { backgroundColor: colors.buttonMain }]}
-                    onPress={() => navigation.navigate('EditProfile', { userId, token, userData })}
-                >
-                    <MaterialCommunityIcons name="account-edit-outline" size={24} color={colors.buttonText} />
-                    <Text style={[styles.editButtonText, { color: colors.buttonText }]}>Editar Perfil</Text>
-                </TouchableOpacity>
-                <TouchableOpacity 
-                    style={[styles.editButton, { backgroundColor: colors.buttonMain }]}
-                    onPress={toggleTheme}
-                >
-                    <MaterialCommunityIcons name={isDark ? "white-balance-sunny" : "moon-waning-crescent"} size={24} color={colors.buttonText} />
-                    <Text style={[styles.editButtonText, { color: colors.buttonText }]}>
-                        {isDark ? "Cambiar a Modo Claro" : "Cambiar a Modo Oscuro"}
-                    </Text>
-                </TouchableOpacity>
-                {userData.rol === 'ARRENDADOR' ? (
-                    <TouchableOpacity 
+                </FadeInView>
+
+                <FadeInView delay={130} translateY={10} style={{ width: '100%', alignItems: 'center' }}>
+                    <AnimatedPressable 
                         style={[styles.editButton, { backgroundColor: colors.buttonMain }]}
-                        onPress={() => navigation.navigate('HistorialPagosArrendador')}
+                        onPress={() => navigation.navigate('EditProfile', { userId, token, userData })}
+                        accessibilityLabel="Editar Perfil"
                     >
-                        <MaterialCommunityIcons name="cash-multiple" size={24} color={colors.buttonText} />
-                        <Text style={[styles.editButtonText, { color: colors.buttonText }]}>Historial de Ingresos</Text>
-                    </TouchableOpacity>
-                ) : (
-                    <TouchableOpacity 
+                        <MaterialCommunityIcons name="account-edit-outline" size={24} color={colors.buttonText} />
+                        <Text style={[styles.editButtonText, { color: colors.buttonText }]}>Editar Perfil</Text>
+                    </AnimatedPressable>
+                    <AnimatedPressable 
                         style={[styles.editButton, { backgroundColor: colors.buttonMain }]}
-                        onPress={() => setShowTransactions(true)}>
-                        <MaterialCommunityIcons name="text-box-check-outline" size={24} color={colors.buttonText} />
-                        <Text style={[styles.editButtonText, { color: colors.buttonText }]}>Historial de Pagos</Text>
-                    </TouchableOpacity>
-                )}
+                        onPress={toggleTheme}
+                        accessibilityRole="switch"
+                        accessibilityState={{ checked: isDark }}
+                        accessibilityLabel={isDark ? "Cambiar a Modo Claro" : "Cambiar a Modo Oscuro"}
+                    >
+                        <MaterialCommunityIcons name={isDark ? "white-balance-sunny" : "moon-waning-crescent"} size={24} color={colors.buttonText} />
+                        <Text style={[styles.editButtonText, { color: colors.buttonText }]}>
+                            {isDark ? "Cambiar a Modo Claro" : "Cambiar a Modo Oscuro"}
+                        </Text>
+                    </AnimatedPressable>
+                    {userData.rol === 'ARRENDADOR' ? (
+                        <AnimatedPressable 
+                            style={[styles.editButton, { backgroundColor: colors.buttonMain }]}
+                            onPress={() => navigation.navigate('HistorialPagosArrendador')}
+                            accessibilityLabel="Historial de Ingresos"
+                        >
+                            <MaterialCommunityIcons name="cash-multiple" size={24} color={colors.buttonText} />
+                            <Text style={[styles.editButtonText, { color: colors.buttonText }]}>Historial de Ingresos</Text>
+                        </AnimatedPressable>
+                    ) : (
+                        <AnimatedPressable 
+                            style={[styles.editButton, { backgroundColor: colors.buttonMain }]}
+                            onPress={() => setShowTransactions(true)}
+                            accessibilityLabel="Historial de Pagos"
+                        >
+                            <MaterialCommunityIcons name="text-box-check-outline" size={24} color={colors.buttonText} />
+                            <Text style={[styles.editButtonText, { color: colors.buttonText }]}>Historial de Pagos</Text>
+                        </AnimatedPressable>
+                    )}
+                </FadeInView>
                 
                 {/* Mis Tarjetas (solo estudiantes) */}
                 {userData.rol === 'ESTUDIANTE' && savedCards.length > 0 && (
-                    <View style={[styles.card, { backgroundColor: colors.cardBackground, marginTop: 16 }]}>
+                    <FadeInView delay={180} translateY={10} style={[styles.card, { backgroundColor: colors.cardBackground, marginTop: 16 }]}>
                         <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 12 }}>
                             <MaterialCommunityIcons name="credit-card-multiple-outline" size={22} color={colors.textPrimary} />
                             <Text style={{ fontSize: 17, fontWeight: '700', color: colors.textPrimary, marginLeft: 8 }}>Mis Tarjetas</Text>
@@ -255,20 +267,24 @@ export default function ProfileScreen({ navigation, route }: any) {
                                         </Text>
                                     </View>
                                 </View>
-                                <TouchableOpacity onPress={() => deleteCard(card.id)} style={{ padding: 8 }}>
+                                <TouchableOpacity onPress={() => deleteCard(card.id)} style={{ padding: 8 }} accessibilityRole="button" accessibilityLabel={`Eliminar tarjeta terminada en ${card.last_four_digits}`}>
                                     <MaterialCommunityIcons name="trash-can-outline" size={18} color="#E74C3C" />
                                 </TouchableOpacity>
                             </View>
                         ))}
-                    </View>
+                    </FadeInView>
                 )}
 
-                <TouchableOpacity 
-                    style={[styles.final_button, { backgroundColor: colors.buttonMain }]}
-                    onPress={() => setShowLogoutModal(true)}>
-                    <MaterialCommunityIcons name="logout" size={24} color={colors.buttonText} />
-                    <Text style={[styles.editButtonText, { color: colors.buttonText }]}>Cerrar Sesión</Text>
-                </TouchableOpacity>
+                <FadeInView delay={220} translateY={10} style={{ width: '100%', alignItems: 'center' }}>
+                    <AnimatedPressable 
+                        style={[styles.final_button, { backgroundColor: colors.buttonMain }]}
+                        onPress={() => setShowLogoutModal(true)}
+                        accessibilityLabel="Cerrar Sesión"
+                    >
+                        <MaterialCommunityIcons name="logout" size={24} color={colors.buttonText} />
+                        <Text style={[styles.editButtonText, { color: colors.buttonText }]}>Cerrar Sesión</Text>
+                    </AnimatedPressable>
+                </FadeInView>
             </ScrollView>
 
             {/* Modal de Historial de Transacciones */}
