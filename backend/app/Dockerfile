@@ -6,8 +6,8 @@ COPY package.json bun.lock ./
 RUN bun install --frozen-lockfile
 
 COPY . .
-RUN bunx prisma generate
+RUN mkdir -p uploads/houses && bunx prisma generate
 
-EXPOSE 3000
+EXPOSE 3000 3001
 
 CMD ["bun", "run", "src/index.ts"]

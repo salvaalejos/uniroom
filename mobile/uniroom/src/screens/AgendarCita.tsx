@@ -45,6 +45,8 @@ const AgendarCita = ({ navigation, route }: any): React.ReactElement => {
     const [modalVisible, setModalVisible] = useState(false)
     const [tieneCitaPendiente, setTieneCitaPendiente] = useState<boolean>(!!inmueble?.tiene_cita_pendiente)
     const [estadoCitaActual, setEstadoCitaActual] = useState<string | null>(inmueble?.estado_cita_actual || null)
+    const [idCitaPendiente, setIdCitaPendiente] = useState<string | null>(inmueble?.id_cita_pendiente || null)
+    const [cancelandoCita, setCancelandoCita] = useState(false)
 
     // Cargar disponibilidad real del inmueble y estado de cita
     useEffect(() => {
@@ -66,6 +68,7 @@ const AgendarCita = ({ navigation, route }: any): React.ReactElement => {
                 if (typeof data.tiene_cita_pendiente === "boolean") {
                     setTieneCitaPendiente(data.tiene_cita_pendiente);
                     setEstadoCitaActual(data.estado_cita_actual || null);
+                    setIdCitaPendiente(data.id_cita_pendiente || null);
                 }
             } catch (error) {
                 console.error("Error al cargar disponibilidad:", error);
@@ -76,6 +79,47 @@ const AgendarCita = ({ navigation, route }: any): React.ReactElement => {
         };
         fetchDisponibilidad();
     }, [inmueble]);
+
+    const handleCancelarCita = () => {
+        Alert.alert(
+            "¿Cancelar solicitud de cita?",
+            "Tu solicitud de visita aún está pendiente de aprobación o rechazo por el arrendador. ¿Deseas cancelarla?",
+            [
+                { text: "Conservar cita", style: "cancel" },
+                {
+                    text: "Sí, cancelar",
+                    style: "destructive",
+                    onPress: async () => {
+                        setCancelandoCita(true);
+                        try {
+                            const endpoint = idCitaPendiente
+                                ? `${API_URL}/citas/${idCitaPendiente}/cancelar`
+                                : `${API_URL}/citas/inmueble/${inmueble.id_inmueble}/cancelar`;
+                            const resp = await fetch(endpoint, {
+                                method: "DELETE",
+                                headers: {
+                                    Authorization: `Bearer ${token}`,
+                                },
+                            });
+                            const data = await resp.json();
+                            if (!resp.ok) throw new Error(data.error || "No se pudo cancelar la cita");
+
+                            setTieneCitaPendiente(false);
+                            setEstadoCitaActual(null);
+                            setIdCitaPendiente(null);
+                            queryClient.invalidateQueries({ queryKey: ["permisoRenta", inmueble.id_inmueble] });
+                            queryClient.invalidateQueries({ queryKey: ["inmueblesMapa"] });
+                            Alert.alert("Solicitud cancelada", "Tu cita pendiente ha sido cancelada. Ahora puedes elegir un nuevo horario.");
+                        } catch (error: any) {
+                            Alert.alert("Error", error.message);
+                        } finally {
+                            setCancelandoCita(false);
+                        }
+                    },
+                },
+            ]
+        );
+    };
 
     const handleConfirmarCita = async () => {
         if (!fechaSeleccionada || !horaSeleccionada) return;
@@ -108,6 +152,7 @@ const AgendarCita = ({ navigation, route }: any): React.ReactElement => {
 
             setTieneCitaPendiente(true);
             setEstadoCitaActual("PENDIENTE");
+            setIdCitaPendiente(data.id_cita || null);
             queryClient.invalidateQueries({ queryKey: ['permisoRenta', inmueble.id_inmueble] });
             queryClient.invalidateQueries({ queryKey: ['inmueblesMapa'] });
 
@@ -193,6 +238,39 @@ const AgendarCita = ({ navigation, route }: any): React.ReactElement => {
                             : "¡Todo listo para tu visita!"}
                     </Text>
                 </View>
+
+                {tieneCitaPendiente && (!estadoCitaActual || estadoCitaActual === "PENDIENTE") && (
+                    <View
+                        style={[
+                            styles.pendingBanner,
+                            {
+                                backgroundColor: isDark ? "#3A2323" : "#FFF3F2",
+                                borderColor: isDark ? "#E74C3C" : "#F5B7B1",
+                            },
+                        ]}
+                    >
+                        <View style={styles.pendingBannerInfo}>
+                            <MaterialCommunityIcons name="calendar-clock" size={20} color="#E74C3C" />
+                            <Text style={[styles.pendingBannerText, { color: isDark ? "#FADBD8" : "#922B21" }]}>
+                                Tienes una cita pendiente de respuesta para este inmueble.
+                            </Text>
+                        </View>
+                        <TouchableOpacity
+                            style={styles.pendingBannerBtn}
+                            onPress={handleCancelarCita}
+                            disabled={cancelandoCita}
+                        >
+                            {cancelandoCita ? (
+                                <ActivityIndicator size="small" color="#fff" />
+                            ) : (
+                                <>
+                                    <MaterialCommunityIcons name="calendar-remove" size={16} color="#fff" />
+                                    <Text style={styles.pendingBannerBtnText}>Cancelar cita pendiente</Text>
+                                </>
+                            )}
+                        </TouchableOpacity>
+                    </View>
+                )}
 
                 {loading ? (
                     <ActivityIndicator size="large" color={colors.buttonMain} style={{ marginTop: 20 }} />
@@ -367,8 +445,13 @@ const styles = StyleSheet.create({
     header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: 1 },
     btnBack: { width: 40, height: 40, borderRadius: 20, justifyContent: "center", alignItems: "center" },
     headerTitulo: { fontSize: 17, fontWeight: "800" },
-    hintContainer: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, paddingVertical: 14 },
-    hint: { fontSize: 13, fontWeight: "600" },
+    hintContainer: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, paddingVertical: 14, paddingHorizontal: 16 },
+    hint: { fontSize: 13, fontWeight: "600", textAlign: "center" },
+    pendingBanner: { marginHorizontal: 16, marginBottom: 8, padding: 14, borderRadius: 16, borderWidth: 1.2, gap: 10 },
+    pendingBannerInfo: { flexDirection: "row", alignItems: "center", gap: 8 },
+    pendingBannerText: { flex: 1, fontSize: 13, fontWeight: "600", lineHeight: 18 },
+    pendingBannerBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, backgroundColor: "#E74C3C", paddingVertical: 10, paddingHorizontal: 14, borderRadius: 12 },
+    pendingBannerBtnText: { color: "#fff", fontSize: 13, fontWeight: "800" },
     seccionDias: { marginTop: 10, paddingHorizontal: 16 },
     diasScrollContainer: { gap: 12, paddingVertical: 10 },
     diaCard: { width: 70, height: 90, borderRadius: 16, borderWidth: 1, alignItems: "center", justifyContent: "center", padding: 8 },

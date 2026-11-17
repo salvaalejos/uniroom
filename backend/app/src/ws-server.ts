@@ -1,6 +1,8 @@
 import { Server } from "socket.io";
 
-const io = new Server(3001, {
+const wsPort = parseInt(process.env.WS_PORT || "3001");
+
+const io = new Server(wsPort, {
   cors: { origin: "*" },
   transports: ["websocket"],
 });
@@ -50,4 +52,4 @@ export function emitToAll(event: string, data: any) {
   io.emit(event, data);
 }
 
-console.log("[WS] Servidor WebSocket escuchando en puerto 3001");
+console.log(`[WS] Servidor WebSocket escuchando en puerto ${wsPort}`);

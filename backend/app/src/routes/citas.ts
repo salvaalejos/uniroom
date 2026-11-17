@@ -94,6 +94,20 @@ export const citasRoutes = new Elysia({ prefix: "/citas" })
         },
       });
 
+      // Crear registro de solicitud en la bandeja del estudiante para que pueda consultarla o cancelarla mientras siga PENDIENTE
+      await db.notificacion.create({
+        data: {
+          usuario_id: nuevaCita.id_estudiante,
+          titulo: "Solicitud de visita enviada",
+          mensaje: `Solicitaste visitar ${nuevaCita.inmueble.titulo} el ${nuevaCita.fecha_hora.toLocaleString()}. Estado: Pendiente de aprobación del arrendador.`,
+          tipo: "solicitud_cita",
+          remitente_nombre: `${nuevaCita.anfitrion.nombre} ${nuevaCita.anfitrion.apellidos}`,
+          remitente_id: nuevaCita.id_anfitrion,
+          visto: true,
+          relacionado_a: nuevaCita.id_cita,
+        },
+      });
+
       // Notificar al anfitrión vía WebSocket con el ID de la notificación real
       emitToUser(nuevaCita.id_anfitrion, "solicitud_cita", {
         id: notif.id,
@@ -444,5 +458,146 @@ export const citasRoutes = new Elysia({ prefix: "/citas" })
       });
 
       return { success: true };
+    }
+  )
+  // 8. Cancelar una cita pendiente (solo el estudiante que la solicitó)
+  .delete(
+    "/:id/cancelar",
+    async ({ params: { id }, user, set }) => {
+      const cita = await db.cita.findUnique({
+        where: { id_cita: id },
+        include: {
+          inmueble: { select: { titulo: true } },
+          estudiante: { select: { nombre: true, apellidos: true } },
+        },
+      });
+
+      if (!cita) {
+        set.status = 404;
+        return { error: "Cita no encontrada" };
+      }
+
+      if (cita.id_estudiante !== user.id_usuario) {
+        set.status = 403;
+        return { error: "No tienes permiso para cancelar esta cita" };
+      }
+
+      if (cita.estado !== "PENDIENTE") {
+        set.status = 400;
+        return {
+          error: "Solo puedes cancelar citas que aún estén pendientes de aprobación o rechazo",
+        };
+      }
+
+      // Eliminar notificación de solicitud pendiente del arrendador para que no pueda aceptarla/rechazarla después
+      await db.notificacion.deleteMany({
+        where: {
+          relacionado_a: cita.id_cita,
+          tipo: "solicitud_cita",
+        },
+      });
+
+      await db.cita.delete({
+        where: { id_cita: cita.id_cita },
+      });
+
+      // Notificar al arrendador que el estudiante canceló la solicitud
+      const notifCancelacion = await db.notificacion.create({
+        data: {
+          usuario_id: cita.id_anfitrion,
+          titulo: "Solicitud de visita cancelada",
+          mensaje: `${cita.estudiante.nombre} ${cita.estudiante.apellidos} canceló su solicitud de visita para ${cita.inmueble.titulo}.`,
+          tipo: "respuesta_cita",
+          remitente_nombre: `${cita.estudiante.nombre} ${cita.estudiante.apellidos}`,
+          remitente_id: user.id_usuario,
+          visto: false,
+        },
+      });
+
+      emitToUser(cita.id_anfitrion, "mensaje_nuevo", {
+        id: notifCancelacion.id,
+        titulo: notifCancelacion.titulo,
+        mensaje: notifCancelacion.mensaje,
+        tipo: notifCancelacion.tipo,
+        remitente_nombre: notifCancelacion.remitente_nombre,
+        remitente_foto: user.foto,
+        fecha: notifCancelacion.fecha_creacion.toISOString(),
+      });
+
+      return {
+        success: true,
+        message: "Solicitud de cita cancelada correctamente",
+        id_cita: cita.id_cita,
+      };
+    }
+  )
+  // 9. Cancelar cita pendiente por ID de inmueble (estudiante)
+  .delete(
+    "/inmueble/:id_inmueble/cancelar",
+    async ({ params: { id_inmueble }, user, set }) => {
+      const inmuebleIdNum = parseInt(id_inmueble);
+      if (isNaN(inmuebleIdNum)) {
+        set.status = 400;
+        return { error: "ID de inmueble inválido" };
+      }
+
+      const cita = await db.cita.findFirst({
+        where: {
+          id_inmueble: inmuebleIdNum,
+          id_estudiante: user.id_usuario,
+          estado: "PENDIENTE",
+        },
+        orderBy: { creado_en: "desc" },
+        include: {
+          inmueble: { select: { titulo: true } },
+          estudiante: { select: { nombre: true, apellidos: true } },
+        },
+      });
+
+      if (!cita) {
+        set.status = 404;
+        return {
+          error: "No se encontró ninguna solicitud de cita pendiente para este inmueble",
+        };
+      }
+
+      await db.notificacion.deleteMany({
+        where: {
+          relacionado_a: cita.id_cita,
+          tipo: "solicitud_cita",
+        },
+      });
+
+      await db.cita.delete({
+        where: { id_cita: cita.id_cita },
+      });
+
+      const notifCancelacion = await db.notificacion.create({
+        data: {
+          usuario_id: cita.id_anfitrion,
+          titulo: "Solicitud de visita cancelada",
+          mensaje: `${cita.estudiante.nombre} ${cita.estudiante.apellidos} canceló su solicitud de visita para ${cita.inmueble.titulo}.`,
+          tipo: "respuesta_cita",
+          remitente_nombre: `${cita.estudiante.nombre} ${cita.estudiante.apellidos}`,
+          remitente_id: user.id_usuario,
+          visto: false,
+        },
+      });
+
+      emitToUser(cita.id_anfitrion, "mensaje_nuevo", {
+        id: notifCancelacion.id,
+        titulo: notifCancelacion.titulo,
+        mensaje: notifCancelacion.mensaje,
+        tipo: notifCancelacion.tipo,
+        remitente_nombre: notifCancelacion.remitente_nombre,
+        remitente_foto: user.foto,
+        fecha: notifCancelacion.fecha_creacion.toISOString(),
+      });
+
+      return {
+        success: true,
+        message: "Solicitud de cita cancelada correctamente",
+        id_cita: cita.id_cita,
+      };
     }
   );

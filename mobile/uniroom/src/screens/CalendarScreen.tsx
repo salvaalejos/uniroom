@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, FlatList, StyleSheet, ActivityIndicator, TouchableOpacity, Alert } from 'react-native';
-import { obtenerMisCitas, decidirRenta } from '../services/api';
+import { obtenerMisCitas, decidirRenta, cancelarCita } from '../services/api';
 
 type Cita = {
   id_cita: string;
@@ -43,6 +43,31 @@ export default function CalendarScreen() {
     }
   };
 
+  const handleCancelarCita = (id_cita: string, titulo: string) => {
+    Alert.alert(
+      '¿Cancelar solicitud de cita?',
+      `Tu cita para visitar "${titulo}" aún está pendiente de aprobación o rechazo. ¿Deseas cancelarla?`,
+      [
+        { text: 'Conservar', style: 'cancel' },
+        {
+          text: 'Sí, cancelar',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              setLoading(true);
+              await cancelarCita(id_cita);
+              Alert.alert('Cita cancelada', 'Tu solicitud de cita pendiente fue cancelada correctamente.');
+              await cargarCitas();
+            } catch (error: any) {
+              Alert.alert('Error', error.message || 'No se pudo cancelar la cita');
+              setLoading(false);
+            }
+          },
+        },
+      ]
+    );
+  };
+
   if (loading) return <ActivityIndicator style={{ marginTop: 50 }} />;
 
   return (
@@ -62,6 +87,18 @@ export default function CalendarScreen() {
               <Text style={[styles.statusRenta, { color: item.estado_renta === 'APROBADO' ? '#2B9348' : '#DC2F02' }]}>
                 Renta: {item.estado_renta}
               </Text>
+            )}
+
+            {/* Si es estudiante (no tiene objeto estudiante sino anfitrion) y la cita está PENDIENTE */}
+            {!item.estudiante && item.estado === 'PENDIENTE' && (
+              <View style={styles.actionsContainer}>
+                <TouchableOpacity
+                  style={[styles.btnAction, styles.btnReject]}
+                  onPress={() => handleCancelarCita(item.id_cita, item.inmueble.titulo)}
+                >
+                  <Text style={styles.btnActionText}>Cancelar solicitud de cita</Text>
+                </TouchableOpacity>
+              </View>
             )}
 
             {/* Si es arrendador (tiene estudiante), la cita fue aceptada y no hay decisión de renta aún */}

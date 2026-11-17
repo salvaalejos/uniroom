@@ -136,7 +136,7 @@ export const inmueblesRoutes = new Elysia({ prefix: "/inmuebles" })
 
     // Verificar si el usuario autenticado está rentando actualmente cualquier inmueble y sus citas activas
     let usuarioActualmenteRentando = false;
-    const citasActivasMap = new Map<number, string>();
+    const citasActivasMap = new Map<number, { id_cita: string; estado: string; fecha_hora: Date }>();
     if (authenticatedUser) {
       const rentaActiva = await db.inmueble.findFirst({
         where: {
@@ -153,11 +153,15 @@ export const inmueblesRoutes = new Elysia({ prefix: "/inmuebles" })
             estado: { in: ["PENDIENTE", "ACEPTADA", "REAGENDADA", "REALIZADA"] },
           },
           orderBy: { creado_en: "desc" },
-          select: { id_inmueble: true, estado: true },
+          select: { id_cita: true, id_inmueble: true, estado: true, fecha_hora: true },
         });
         for (const c of citasActivas) {
           if (!citasActivasMap.has(c.id_inmueble)) {
-            citasActivasMap.set(c.id_inmueble, c.estado);
+            citasActivasMap.set(c.id_inmueble, {
+              id_cita: c.id_cita,
+              estado: c.estado,
+              fecha_hora: c.fecha_hora,
+            });
           }
         }
       }
@@ -171,9 +175,11 @@ export const inmueblesRoutes = new Elysia({ prefix: "/inmuebles" })
         ? inm.id_estudiante_autorizado === authenticatedUser.id_usuario
         : false;
       result.usuario_actualmente_rentando = usuarioActualmenteRentando;
-      const estadoCita = citasActivasMap.get(inm.id_inmueble) || null;
-      result.tiene_cita_pendiente = !!estadoCita;
-      result.estado_cita_actual = estadoCita;
+      const citaInfo = citasActivasMap.get(inm.id_inmueble) || null;
+      result.tiene_cita_pendiente = !!citaInfo;
+      result.estado_cita_actual = citaInfo?.estado || null;
+      result.id_cita_pendiente = citaInfo?.id_cita || null;
+      result.fecha_cita_actual = citaInfo?.fecha_hora ? citaInfo.fecha_hora.toISOString() : null;
       delete result.estudianteAutorizado;
       return result;
     });
@@ -230,6 +236,8 @@ export const inmueblesRoutes = new Elysia({ prefix: "/inmuebles" })
     let puede_rentar = false;
     let tiene_cita_pendiente = false;
     let estado_cita_actual: string | null = null;
+    let id_cita_pendiente: string | null = null;
+    let fecha_cita_actual: string | null = null;
     if (authenticatedUser && authenticatedUser.rol === "ESTUDIANTE") {
       if (inmueble.id_estudiante_autorizado === authenticatedUser.id_usuario) {
         puede_rentar = true;
@@ -260,6 +268,8 @@ export const inmueblesRoutes = new Elysia({ prefix: "/inmuebles" })
       if (citaActiva) {
         tiene_cita_pendiente = true;
         estado_cita_actual = citaActiva.estado;
+        id_cita_pendiente = citaActiva.id_cita;
+        fecha_cita_actual = citaActiva.fecha_hora ? citaActiva.fecha_hora.toISOString() : null;
       }
     }
 
@@ -285,6 +295,8 @@ export const inmueblesRoutes = new Elysia({ prefix: "/inmuebles" })
       puede_rentar,
       tiene_cita_pendiente,
       estado_cita_actual,
+      id_cita_pendiente,
+      fecha_cita_actual,
       usuario_actualmente_rentando: usuarioActualmenteRentando,
     };
     delete result.estudianteAutorizado;

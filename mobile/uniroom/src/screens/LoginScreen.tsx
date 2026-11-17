@@ -52,10 +52,29 @@ export default function LoginScreen({ navigation }: any) {
     const [authenticatedUser, setAuthenticatedUser] = useState<AuthenticatedUser | null>(null);
     const [isEmailFocused, setIsEmailFocused] = useState(false);
     const [isPasswordFocused, setIsPasswordFocused] = useState(false);
+    const [failedAttempts, setFailedAttempts] = useState(0);
+    const [lockoutSeconds, setLockoutSeconds] = useState(0);
 
     const { colors, isDark } = useTheme();
 
     const loginEndpoint = useMemo(() => `${API_BASE_URL}/auth/login`, []);
+
+    useEffect(() => {
+        if (lockoutSeconds <= 0) return;
+
+        const timer = setInterval(() => {
+            setLockoutSeconds(prev => {
+                if (prev <= 1) {
+                    setFailedAttempts(0);
+                    setErrorMessage('');
+                    return 0;
+                }
+                return prev - 1;
+            });
+        }, 1000);
+
+        return () => clearInterval(timer);
+    }, [lockoutSeconds]);
 
     useEffect(() => {
         const checkSession = async () => {
@@ -78,10 +97,6 @@ export default function LoginScreen({ navigation }: any) {
 
         if (!password) {
             errors.password = 'Ingresa tu contraseña';
-        } else if (password.length < 6) {
-            errors.password = 'La contraseña debe tener al menos 6 caracteres';
-        } else if (password.length > 128) {
-            errors.password = 'La contraseña no puede exceder los 128 caracteres';
         }
 
         setFieldErrors(errors);
@@ -112,6 +127,9 @@ export default function LoginScreen({ navigation }: any) {
                 const apiError = payload?.error ?? payload?.message ?? 'Credenciales incorrectas o problema para iniciar sesión.';
                 const err: any = new Error(apiError);
                 err.field = payload?.field;
+                err.status = response.status;
+                err.retryAfterSeconds = payload?.retryAfterSeconds;
+                err.locked = payload?.locked;
                 throw err;
             }
 
@@ -132,6 +150,8 @@ export default function LoginScreen({ navigation }: any) {
             return { needsVerification: false, name, role, userId, token };
         },
         onSuccess: (data: any) => {
+            setFailedAttempts(0);
+            setLockoutSeconds(0);
             if (data?.needsVerification) {
                 navigation.navigate('VerificarEmail', {
                     email: data.email,
@@ -157,14 +177,32 @@ export default function LoginScreen({ navigation }: any) {
                 return;
             }
 
+            if (error?.status === 429 || error?.locked) {
+                const waitSecs = error?.retryAfterSeconds || 15;
+                setLockoutSeconds(waitSecs);
+                setFieldErrors({});
+                setAuthenticatedUser(null);
+                return;
+            }
+
+            const nextAttempts = failedAttempts + 1;
+            setFailedAttempts(nextAttempts);
+
+            if (nextAttempts >= 5) {
+                setLockoutSeconds(15);
+                setFieldErrors({});
+                setAuthenticatedUser(null);
+                return;
+            }
+
             if (field === 'email') {
                 setFieldErrors(prev => ({ ...prev, email: errorData }));
             } else if (field === 'password') {
-                setFieldErrors(prev => ({ ...prev, password: errorData }));
+                setFieldErrors(prev => ({ ...prev, password: 'Contraseña incorrecta' }));
             } else if (field === 'credentials') {
                 setFieldErrors({
-                    email: 'Verifica tu correo electrónico',
-                    password: 'O verifica tu contraseña'
+                    email: 'Correo o contraseña incorrectos',
+                    password: 'Contraseña incorrecta'
                 });
             }
 
@@ -174,6 +212,7 @@ export default function LoginScreen({ navigation }: any) {
     });
 
     const handleLogin = () => {
+        if (lockoutSeconds > 0) return;
         setErrorMessage('');
         if (!validateFields()) {
             return;
@@ -228,7 +267,7 @@ export default function LoginScreen({ navigation }: any) {
                                     }
                                     if (errorMessage) setErrorMessage('');
                                 }}
-                                editable={!loginMutation.isPending}
+                                editable={!loginMutation.isPending && lockoutSeconds === 0}
                                 onFocus={() => setIsEmailFocused(true)}
                                 onBlur={() => {
                                     setIsEmailFocused(false);
@@ -280,13 +319,10 @@ export default function LoginScreen({ navigation }: any) {
                                     }
                                     if (errorMessage) setErrorMessage('');
                                 }}
-                                editable={!loginMutation.isPending}
+                                editable={!loginMutation.isPending && lockoutSeconds === 0}
                                 onFocus={() => setIsPasswordFocused(true)}
                                 onBlur={() => {
                                     setIsPasswordFocused(false);
-                                    if (password && password.length < 6) {
-                                        setFieldErrors(prev => ({ ...prev, password: 'La contraseña debe tener al menos 6 caracteres' }));
-                                    }
                                 }}
                             />
                             <TouchableOpacity onPress={() => setShowPassword(!showPassword)} style={styles.eyeIconContainer}>
@@ -301,15 +337,33 @@ export default function LoginScreen({ navigation }: any) {
                         ) : null}
                     </View>
 
-                    <TouchableOpacity style={[styles.loginButton, { backgroundColor: colors.buttonMain }]} onPress={handleLogin} disabled={loginMutation.isPending}>
+                    <TouchableOpacity
+                        style={[
+                            styles.loginButton,
+                            { backgroundColor: lockoutSeconds > 0 ? colors.textSecondary : colors.buttonMain }
+                        ]}
+                        onPress={handleLogin}
+                        disabled={loginMutation.isPending || lockoutSeconds > 0}
+                    >
                         {loginMutation.isPending ? (
                             <ActivityIndicator color={colors.buttonText} />
+                        ) : lockoutSeconds > 0 ? (
+                            <Text style={[styles.loginButtonText, { color: colors.buttonText }]}>
+                                Bloqueado ({lockoutSeconds}s)
+                            </Text>
                         ) : (
                             <Text style={[styles.loginButtonText, { color: colors.buttonText }]}>Iniciar sesión</Text>
                         )}
                     </TouchableOpacity>
 
-                    {errorMessage ? (
+                    {lockoutSeconds > 0 ? (
+                        <View style={[styles.errorContainer, { backgroundColor: colors.errorBackground, borderColor: colors.error }]}>
+                            <Ionicons name="lock-closed" size={20} color={colors.error} />
+                            <Text style={[styles.errorTextUI, { color: colors.error }]}>
+                                Demasiados intentos fallidos. Espera {lockoutSeconds} segundos para volver a intentar.
+                            </Text>
+                        </View>
+                    ) : errorMessage ? (
                         <View style={[styles.errorContainer, { backgroundColor: colors.errorBackground, borderColor: colors.error }]}>
                             <Ionicons name="alert-circle" size={20} color={colors.error} />
                             <Text style={[styles.errorTextUI, { color: colors.error }]}>{errorMessage}</Text>

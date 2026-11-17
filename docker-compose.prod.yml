@@ -1,4 +1,3 @@
-version: '3.8'
 services:
   backend:
     build:
@@ -7,12 +6,13 @@ services:
     container_name: uniroom_backend_prod
     restart: always
     ports:
-      - "3000:3000"
-      - "3001:3001"
+      - "127.0.0.1:3000:3000"
+      - "127.0.0.1:3001:3001"
+    env_file:
+      - ./backend/app/.env
     environment:
-      # En producción, estas variables SE DEBEN inyectar a través del archivo .env del servidor
-      DATABASE_URL: "${DATABASE_URL}"
-      JWT_SECRET: "${JWT_SECRET}"
-      RESEND_API_KEY: "${RESEND_API_KEY}"
+      NODE_ENV: "production"
+      PORT: "3000"
+      WS_PORT: "3001"
     volumes:
-      - ./uploads:/app/uploads
+      - ./backend/app/uploads:/app/uploads

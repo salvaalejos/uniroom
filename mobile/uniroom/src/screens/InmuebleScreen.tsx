@@ -10,8 +10,8 @@ import AgendarCita from "./AgendarCita"
 import AsyncStorage from "@react-native-async-storage/async-storage"
 import { API_BASE_URL } from "../config"
 import { getMediaUri } from "../utils/getMediaUri"
-import { useQuery } from "@tanstack/react-query"
-import { obtenerInmueble } from "../services/api"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
+import { obtenerInmueble, cancelarCita, cancelarCitaPorInmueble } from "../services/api"
 import { RatingStars } from "../components/RatingStars"
 import { SectionHeader } from "../components/SectionHeader"
 import { ConfirmModal } from "../components/ConfirmModal"
@@ -28,6 +28,7 @@ const InmuebleScreen = ({ visible: propVisible, onClose: propOnClose, inmueble: 
 
     const navigation = useNavigation<any>()
     const { colors, isDark } = useTheme()
+    const queryClient = useQueryClient()
 
     // Obtener parámetros de navegación o de props
     const inmueble = route?.params?.inmueble || propInmueble
@@ -43,8 +44,10 @@ const InmuebleScreen = ({ visible: propVisible, onClose: propOnClose, inmueble: 
     const [verComentarios, setVerComentarios] = useState(false)
     const [modalTarifaVisible, setModalTarifaVisible] = useState(false)
     const [modalRentarVisible, setModalRentarVisible] = useState(false)
+    const [modalCancelarCitaVisible, setModalCancelarCitaVisible] = useState(false)
+    const [cancelandoCita, setCancelandoCita] = useState(false)
 
-    const { data: permisoData } = useQuery({
+    const { data: permisoData, refetch: refetchPermiso } = useQuery({
         queryKey: ['permisoRenta', inmueble?.id_inmueble],
         queryFn: () => obtenerInmueble(inmueble!.id_inmueble),
         enabled: !!inmueble?.id_inmueble,
@@ -56,6 +59,33 @@ const InmuebleScreen = ({ visible: propVisible, onClose: propOnClose, inmueble: 
     const yaEstáRentando = permisoData?.usuario_actualmente_rentando ?? inmueble?.usuario_actualmente_rentando ?? false
     const tieneCitaPendiente = permisoData?.tiene_cita_pendiente ?? inmueble?.tiene_cita_pendiente ?? false
     const estadoCitaActual = permisoData?.estado_cita_actual ?? inmueble?.estado_cita_actual ?? null
+    const idCitaPendiente = permisoData?.id_cita_pendiente ?? inmueble?.id_cita_pendiente ?? null
+    const esCitaCancelable = tieneCitaPendiente && (!estadoCitaActual || estadoCitaActual === "PENDIENTE")
+
+    const handleCancelarCitaPendiente = async () => {
+        if (cancelandoCita || !inmueble?.id_inmueble) return
+        setCancelandoCita(true)
+        try {
+            if (idCitaPendiente) {
+                await cancelarCita(idCitaPendiente)
+            } else {
+                await cancelarCitaPorInmueble(inmueble.id_inmueble)
+            }
+            setModalCancelarCitaVisible(false)
+            await refetchPermiso()
+            queryClient.invalidateQueries({ queryKey: ['permisoRenta', inmueble.id_inmueble] })
+            queryClient.invalidateQueries({ queryKey: ['inmueblesMapa'] })
+            Alert.alert(
+                "Solicitud cancelada",
+                "Tu solicitud de cita pendiente fue cancelada. Ya puedes agendar una nueva visita si lo deseas."
+            )
+        } catch (error: any) {
+            setModalCancelarCitaVisible(false)
+            Alert.alert("Error", error.message || "No se pudo cancelar la solicitud de cita.")
+        } finally {
+            setCancelandoCita(false)
+        }
+    }
 
     const textoCitaPendiente =
         estadoCitaActual === "ACEPTADA" || estadoCitaActual === "REAGENDADA"
@@ -363,6 +393,24 @@ const InmuebleScreen = ({ visible: propVisible, onClose: propOnClose, inmueble: 
                         <MaterialCommunityIcons name="key" size={18} color="#fff"/>
                         <Text style={styles.btnContactoTexto}>Rentar</Text>
                     </TouchableOpacity>
+                ) : esCitaCancelable ? (
+                    <TouchableOpacity
+                        style={[
+                            styles.btnCancelarCita,
+                            {
+                                backgroundColor: isDark ? "#3A2323" : "#FFF3F2",
+                                borderColor: isDark ? "#E74C3C" : "#F5B7B1",
+                            },
+                        ]}
+                        onPress={() => setModalCancelarCitaVisible(true)}
+                        activeOpacity={0.85}
+                    >
+                        <MaterialCommunityIcons name="calendar-remove" size={18} color="#E74C3C"/>
+                        <View>
+                            <Text style={styles.btnCancelarCitaSub}>Cita pendiente</Text>
+                            <Text style={styles.btnCancelarCitaTexto}>Cancelar solicitud</Text>
+                        </View>
+                    </TouchableOpacity>
                 ) : tieneCitaPendiente ? (
                     <View style={[styles.btnRentarDisabled, { backgroundColor: isDark ? colors.backgroundSecondary : "#EEF4FF" }]}>
                         <MaterialCommunityIcons name="clock-outline" size={18} color="#7F8C8D"/>
@@ -408,6 +456,19 @@ const InmuebleScreen = ({ visible: propVisible, onClose: propOnClose, inmueble: 
                 }}
                 secondaryButtonText="Cancelar"
                 onSecondaryPress={() => setModalRentarVisible(false)}
+            />
+
+            <ConfirmModal
+                visible={modalCancelarCitaVisible}
+                title="¿Cancelar solicitud de cita?"
+                description={`Tu solicitud de visita para ${inmueble?.titulo || "este inmueble"} aún está pendiente de aprobación o rechazo por el arrendador. ¿Deseas cancelarla?`}
+                icon="calendar-remove"
+                primaryButtonText={cancelandoCita ? "Cancelando..." : "Sí, cancelar cita"}
+                onPrimaryPress={handleCancelarCitaPendiente}
+                secondaryButtonText="Conservar cita"
+                onSecondaryPress={() => {
+                    if (!cancelandoCita) setModalCancelarCitaVisible(false)
+                }}
             />
 
             <ConfirmModal
@@ -473,6 +534,9 @@ const styles = StyleSheet.create({
     footerMes: { fontSize: 12 },
     btnContacto: { flexDirection: "row", borderRadius: 24, paddingVertical: 12, paddingHorizontal: 24, alignItems: "center", gap: 8 },
     btnContactoTexto: { color: "#fff", fontWeight: "700", fontSize: 15 },
+    btnCancelarCita: { flexDirection: "row", borderRadius: 20, paddingVertical: 9, paddingHorizontal: 16, alignItems: "center", gap: 8, borderWidth: 1.2 },
+    btnCancelarCitaSub: { color: "#C0392B", fontSize: 10, fontWeight: "700", textTransform: "uppercase", letterSpacing: 0.4 },
+    btnCancelarCitaTexto: { color: "#E74C3C", fontWeight: "800", fontSize: 13.5 },
     btnRentarDisabled: { flexDirection: "row", borderRadius: 24, paddingVertical: 12, paddingHorizontal: 16, alignItems: "center", gap: 8 },
     btnRentarDisabledTexto: { fontWeight: "600", fontSize: 13 },
 })

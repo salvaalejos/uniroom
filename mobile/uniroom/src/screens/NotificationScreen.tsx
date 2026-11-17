@@ -6,7 +6,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { socketService } from '../services/websocketService';
-import { obtenerMisCitas, actualizarEstadoCita, marcarCitaRealizada, decisionRenta, crearCalificacionEstudiante, obtenerPerfil } from '../services/api';
+import { obtenerMisCitas, actualizarEstadoCita, marcarCitaRealizada, decisionRenta, crearCalificacionEstudiante, obtenerPerfil, cancelarCita } from '../services/api';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useNotifications } from '../context/NotificationContext';
 import { useTheme } from '../context/ThemeContext';
@@ -372,6 +372,41 @@ export default function NotificationScreen() {
     } finally {
       setProcesandoAccion(false);
     }
+  };
+
+  // Cancelar cita pendiente (estudiante)
+  const handleCancelarCitaEstudiante = (notif: Notificacion) => {
+    const citaId = notif.relacionado_a || notif.datosExtra?.id_cita;
+    if (!citaId || procesandoAccion) return;
+
+    Alert.alert(
+      '¿Cancelar solicitud de cita?',
+      'Tu solicitud de visita aún está pendiente de aprobación o rechazo por el arrendador. ¿Deseas cancelarla?',
+      [
+        { text: 'Conservar cita', style: 'cancel' },
+        {
+          text: 'Sí, cancelar',
+          style: 'destructive',
+          onPress: async () => {
+            setProcesandoAccion(true);
+            try {
+              await cancelarCita(citaId);
+              Alert.alert('Solicitud cancelada', 'Tu solicitud de cita pendiente ha sido cancelada.');
+              setModalVisible(false);
+              queryClient.invalidateQueries({ queryKey: ['inmueblesMapa'] });
+              if (notif.datosExtra?.propiedadId) {
+                queryClient.invalidateQueries({ queryKey: ['permisoRenta', notif.datosExtra.propiedadId] });
+              }
+              if (userId) await cargarTodo();
+            } catch (error: any) {
+              Alert.alert('Error', error.message || 'No se pudo cancelar la solicitud');
+            } finally {
+              setProcesandoAccion(false);
+            }
+          },
+        },
+      ]
+    );
   };
 
   // Marcar cita como realizada
@@ -810,6 +845,23 @@ export default function NotificationScreen() {
                       disabled={procesandoAccion}
                     >
                       <Text style={styles.textoBotonRechazar}>Cancelar Renta</Text>
+                    </TouchableOpacity>
+                  </View>
+                )}
+
+                {/* BOTÓN ESTUDIANTE — Cancelar solicitud de cita pendiente */}
+                {userRole === 'estudiante' && notificacionSeleccionada.tipo === 'solicitud_cita' && (!notificacionSeleccionada.datosExtra?.estado || notificacionSeleccionada.datosExtra?.estado === 'PENDIENTE') && (
+                  <View style={styles.botonesRespuesta}>
+                    <TouchableOpacity
+                      style={[styles.botonRechazar, procesandoAccion && { opacity: 0.7 }]}
+                      onPress={() => handleCancelarCitaEstudiante(notificacionSeleccionada)}
+                      disabled={procesandoAccion}
+                    >
+                      {procesandoAccion ? (
+                        <ActivityIndicator color="#fff" />
+                      ) : (
+                        <Text style={styles.textoBotonRechazar}>Cancelar solicitud de cita</Text>
+                      )}
                     </TouchableOpacity>
                   </View>
                 )}

@@ -35,6 +35,16 @@ export const solicitarCita = (id_inmueble: number, fecha_hora: string) =>
 
 export const obtenerMisCitas = () => apiRequest('/citas/mis-citas');
 
+export const cancelarCita = (id: string) =>
+  apiRequest(`/citas/${id}/cancelar`, {
+    method: 'DELETE',
+  });
+
+export const cancelarCitaPorInmueble = (id_inmueble: number) =>
+  apiRequest(`/citas/inmueble/${id_inmueble}/cancelar`, {
+    method: 'DELETE',
+  });
+
 export const actualizarEstadoCita = (id: string, estado: string, motivo_rechazo?: string, nueva_fecha_hora?: string) =>
   apiRequest(`/citas/${id}/estado`, {
     method: 'PATCH',

@@ -16,6 +16,9 @@ import {
   checkRateLimit,
   registerOtpAttempt,
   resetOtpAttempts,
+  checkLoginLockout,
+  registerFailedLoginAttempt,
+  resetLoginAttempts,
 } from "../middlewares/rateLimiter";
 
 function generateOTP(): string {
@@ -182,21 +185,39 @@ export const authRoutes = new Elysia({ prefix: "/auth" })
         return { error: emailCheck.error, field: "email" };
       }
 
-      if (!body.password || body.password.length < 6 || body.password.length > 128) {
+      if (!body.password) {
         set.status = 400;
         return {
-          error: "La contraseña debe tener entre 6 y 128 caracteres",
+          error: "Ingresa tu contraseña",
           field: "password",
         };
       }
 
       const clientIp = headers["x-forwarded-for"] || headers["x-real-ip"] || "local";
-      const rate = checkRateLimit(`login:${clientIp}:${email}`, 10, 15 * 60 * 1000);
-      if (!rate.allowed) {
+      const loginKey = `login:${clientIp}`;
+
+      const lockout = checkLoginLockout(loginKey);
+      if (lockout.locked) {
         set.status = 429;
         return {
-          error: `Demasiados intentos de inicio de sesión. Espera ${rate.retryAfterSeconds} segundos.`,
+          error: `Demasiados intentos fallidos. Espera ${lockout.retryAfterSeconds} segundos para volver a intentar.`,
+          retryAfterSeconds: lockout.retryAfterSeconds,
+          locked: true,
         };
+      }
+
+      if (body.password.length > 128) {
+        const fail = registerFailedLoginAttempt(loginKey, 5, 15 * 1000);
+        if (fail.locked) {
+          set.status = 429;
+          return {
+            error: `Demasiados intentos fallidos. Espera ${fail.retryAfterSeconds} segundos para volver a intentar.`,
+            retryAfterSeconds: fail.retryAfterSeconds,
+            locked: true,
+          };
+        }
+        set.status = 401;
+        return { error: "Correo o contraseña incorrectos", field: "credentials" };
       }
 
       const user = await db.usuario.findUnique({
@@ -204,6 +225,15 @@ export const authRoutes = new Elysia({ prefix: "/auth" })
       });
 
       if (!user) {
+        const fail = registerFailedLoginAttempt(loginKey, 5, 15 * 1000);
+        if (fail.locked) {
+          set.status = 429;
+          return {
+            error: `Demasiados intentos fallidos. Espera ${fail.retryAfterSeconds} segundos para volver a intentar.`,
+            retryAfterSeconds: fail.retryAfterSeconds,
+            locked: true,
+          };
+        }
         set.status = 401;
         return { error: "Correo o contraseña incorrectos", field: "credentials" };
       }
@@ -211,9 +241,20 @@ export const authRoutes = new Elysia({ prefix: "/auth" })
       const isValid = await Bun.password.verify(body.password, user.password_hash);
 
       if (!isValid) {
+        const fail = registerFailedLoginAttempt(loginKey, 5, 15 * 1000);
+        if (fail.locked) {
+          set.status = 429;
+          return {
+            error: `Demasiados intentos fallidos. Espera ${fail.retryAfterSeconds} segundos para volver a intentar.`,
+            retryAfterSeconds: fail.retryAfterSeconds,
+            locked: true,
+          };
+        }
         set.status = 401;
         return { error: "Correo o contraseña incorrectos", field: "credentials" };
       }
+
+      resetLoginAttempts(loginKey);
 
       if (user.estado !== "ACTIVO") {
         set.status = 403;
@@ -567,6 +608,15 @@ export const authRoutes = new Elysia({ prefix: "/auth" })
       if (!passCheck.valido) {
         set.status = 400;
         return { error: passCheck.error, field: "newPassword" };
+      }
+
+      const isSamePassword = await Bun.password.verify(newPassword, user.password_hash);
+      if (isSamePassword) {
+        set.status = 400;
+        return {
+          error: "La nueva contraseña no puede ser igual a la contraseña anterior",
+          field: "newPassword",
+        };
       }
 
       const attempt = registerOtpAttempt(email);
