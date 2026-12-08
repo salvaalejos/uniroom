@@ -1,3 +1,4 @@
+import { palette } from '../theme/palette';
 import React, { useState, useEffect } from 'react';
 import { 
     View, Text, TextInput, TouchableOpacity, StyleSheet, 
@@ -168,10 +169,10 @@ export default function PaymentScreen({ navigation, route }: any) {
     const cardType = getCardTypeForUI();
     
     const cardStyles = {
-        visa: { backgroundColor: '#1A1F71', icon: 'cc-visa' },
-        master: { backgroundColor: '#222222', icon: 'cc-mastercard' },
-        amex: { backgroundColor: '#002663', icon: 'cc-amex' },
-        unknown: { backgroundColor: isDark ? colors.backgroundSecondary : '#0F2C4F', icon: 'credit-card-outline' }
+        visa: { backgroundColor: palette.visa, icon: 'cc-visa' },
+        master: { backgroundColor: palette.mastercard, icon: 'cc-mastercard' },
+        amex: { backgroundColor: palette.amex, icon: 'cc-amex' },
+        unknown: { backgroundColor: isDark ? colors.backgroundSecondary : palette.brandNavy, icon: 'credit-card-outline' }
     };
     
     const currentCardStyle = cardStyles[cardType as keyof typeof cardStyles];
@@ -331,8 +332,8 @@ export default function PaymentScreen({ navigation, route }: any) {
     if (loadingCards) {
         return (
             <View style={[styles.container, { justifyContent: 'center', alignItems: 'center' }]}>
-                <ActivityIndicator size="large" color="#205EA6" />
-                <Text style={{ marginTop: 12, color: '#7F8C8D' }}>Cargando métodos de pago...</Text>
+                <ActivityIndicator size="large" color={colors.buttonMain} />
+                <Text style={{ marginTop: 12, color: colors.textSecondary }}>Cargando métodos de pago...</Text>
             </View>
         );
     }
@@ -356,15 +357,15 @@ export default function PaymentScreen({ navigation, route }: any) {
                 </Text>
 
                 {errorMessage ? (
-                    <View style={[styles.errorContainer, { backgroundColor: isDark ? '#3a1a1a' : '#FDEDEC', borderColor: isDark ? '#5a1a1a' : '#FADBD8' }]}>
-                        <MaterialCommunityIcons name="alert-circle" size={20} color="#E74C3C" />
+                    <View style={[styles.errorContainer, { backgroundColor: isDark ? palette.darkErrorSurfaceAlt : palette.errorSoft, borderColor: isDark ? palette.darkErrorBorder : palette.errorSoftStrong }]}>
+                        <MaterialCommunityIcons name="alert-circle" size={20} color={palette.error} />
                         <Text style={styles.errorTextUI}>{errorMessage}</Text>
                     </View>
                 ) : null}
 
                 {successMessage ? (
-                    <View style={[styles.successContainer, { backgroundColor: isDark ? '#1a3a2a' : '#EAFAF1', borderColor: isDark ? '#1a5a2a' : '#D5F5E3' }]}>
-                        <MaterialCommunityIcons name="check-circle" size={24} color="#27AE60" />
+                    <View style={[styles.successContainer, { backgroundColor: isDark ? palette.darkSuccessSurface : palette.successSoft, borderColor: isDark ? palette.darkSuccessBorder : palette.successSoft }]}>
+                        <MaterialCommunityIcons name="check-circle" size={24} color={palette.success} />
                         <View style={styles.successTextContainer}>
                             <Text style={styles.successTitle}>¡Pago Exitoso!</Text>
                             <Text style={[styles.successTextUI, { color: colors.textPrimary }]}>{successMessage}</Text>
@@ -372,7 +373,7 @@ export default function PaymentScreen({ navigation, route }: any) {
                     </View>
                 ) : null}
 
-                <View style={[styles.amountContainer, { backgroundColor: isDark ? colors.backgroundSecondary : '#DCEEFF' }]}>
+                <View style={[styles.amountContainer, { backgroundColor: isDark ? colors.backgroundSecondary : palette.brandBeige }]}>
                     <Text style={[styles.amountLabel, { color: colors.textPrimary }]}>{esRenta ? 'Renta mensual' : 'Total a pagar'}</Text>
                     <Text style={[styles.amountValue, { color: colors.buttonMain }]}>${Number(precio_mensual).toLocaleString('es-MX', { minimumFractionDigits: 2 })} MXN</Text>
                 </View>
@@ -386,7 +387,8 @@ export default function PaymentScreen({ navigation, route }: any) {
                                 key={card.id}
                                 style={[
                                     styles.savedCardItem,
-                                    !useNewCard && selectedCard?.id === card.id && styles.savedCardItemSelected
+                                    { backgroundColor: colors.cardBackground, borderColor: colors.border },
+                                    !useNewCard && selectedCard?.id === card.id && [styles.savedCardItemSelected, { borderColor: colors.buttonMain, backgroundColor: isDark ? colors.backgroundSecondary : colors.accentSoft }]
                                 ]}
                                 onPress={() => {
                                     setSelectedCard(card);
@@ -399,23 +401,23 @@ export default function PaymentScreen({ navigation, route }: any) {
                                     <FontAwesome 
                                         name={getCardIcon(card.payment_method.id) as any} 
                                         size={28} 
-                                        color={!useNewCard && selectedCard?.id === card.id ? '#205EA6' : '#7F8C8D'} 
+                                        color={!useNewCard && selectedCard?.id === card.id ? colors.buttonMain : colors.textSecondary} 
                                     />
                                     <View style={styles.savedCardInfo}>
-                                        <Text style={styles.savedCardNumber}>
+                                        <Text style={[styles.savedCardNumber, { color: colors.textPrimary }]}>
                                             •••• •••• •••• {card.last_four_digits}
                                         </Text>
-                                        <Text style={styles.savedCardExpiry}>
+                                        <Text style={[styles.savedCardExpiry, { color: colors.textSecondary }]}>
                                             {card.cardholder?.name || 'Titular'} · Exp. {String(card.expiration_month).padStart(2, '0')}/{card.expiration_year}
                                         </Text>
                                     </View>
                                 </View>
                                 <View style={styles.savedCardRight}>
                                     {!useNewCard && selectedCard?.id === card.id && (
-                                        <MaterialCommunityIcons name="check-circle" size={22} color="#205EA6" />
+                                        <MaterialCommunityIcons name="check-circle" size={22} color={colors.buttonMain} />
                                     )}
                                     <TouchableOpacity onPress={() => deleteCard(card.id)} style={styles.deleteCardBtn}>
-                                        <MaterialCommunityIcons name="trash-can-outline" size={18} color="#E74C3C" />
+                                        <MaterialCommunityIcons name="trash-can-outline" size={18} color={colors.error} />
                                     </TouchableOpacity>
                                 </View>
                             </TouchableOpacity>
@@ -451,7 +453,8 @@ export default function PaymentScreen({ navigation, route }: any) {
                         )}
 
                         <TouchableOpacity 
-                            style={[styles.newCardButton, useNewCard && styles.newCardButtonActive]}
+                            style={[styles.newCardButton, { borderColor: colors.border },
+                                useNewCard && [styles.newCardButtonActive, { borderColor: colors.buttonMain, backgroundColor: isDark ? colors.backgroundSecondary : colors.accentSoft }]]}
                             onPress={() => {
                                 setUseNewCard(true);
                                 setSelectedCard(null);
@@ -462,9 +465,9 @@ export default function PaymentScreen({ navigation, route }: any) {
                             <MaterialCommunityIcons 
                                 name="credit-card-plus-outline" 
                                 size={20} 
-                                color={useNewCard ? '#205EA6' : '#7F8C8D'} 
+                                color={useNewCard ? colors.buttonMain : colors.textSecondary} 
                             />
-                            <Text style={[styles.newCardButtonText, useNewCard && { color: '#205EA6' }]}>
+                            <Text style={[styles.newCardButtonText, { color: colors.textSecondary }, useNewCard && { color: colors.buttonMain }]}>
                                 Usar tarjeta nueva
                             </Text>
                         </TouchableOpacity>
@@ -479,12 +482,12 @@ export default function PaymentScreen({ navigation, route }: any) {
 
                         <View style={[styles.cardVisual, { backgroundColor: currentCardStyle.backgroundColor }]}>
                             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                                <MaterialCommunityIcons name="credit-card-chip-outline" size={32} color="#DCEEFF" />
+                                <MaterialCommunityIcons name="credit-card-chip-outline" size={32} color={palette.brandBeige} />
                                 {cardType !== 'unknown' && (
-                                    <FontAwesome name={currentCardStyle.icon as any} size={32} color="#FFFFFF" />
+                                    <FontAwesome name={currentCardStyle.icon as any} size={32} color={palette.white} />
                                 )}
                                 {cardType === 'unknown' && (
-                                    <MaterialCommunityIcons name="credit-card-outline" size={32} color="rgba(255,255,255,0.3)" />
+                                    <MaterialCommunityIcons name="credit-card-outline" size={32} color={palette.whiteSoft} />
                                 )}
                             </View>
                             <Text style={styles.cardVisualNumber}>{cardNumber || '**** **** **** ****'}</Text>
@@ -600,11 +603,11 @@ export default function PaymentScreen({ navigation, route }: any) {
                             <View style={[styles.switchContainer, { backgroundColor: colors.cardBackground, borderColor: colors.border }]}>
                                 <View>
                                     <Text style={[styles.switchLabel, { color: colors.textPrimary }]}>Guardar tarjeta</Text>
-                                    <Text style={styles.switchSubLabel}>Para pagos futuros de manera segura</Text>
+                                    <Text style={[styles.switchSubLabel, { color: colors.textSecondary }]}>Para pagos futuros de manera segura</Text>
                                 </View>
                                 <Switch
-                                    trackColor={{ false: "#767577", true: colors.buttonMain }}
-                                    thumbColor={saveCard ? "#fff" : "#f4f3f4"}
+                                    trackColor={{ false: colors.disabled, true: colors.buttonMain }}
+                                    thumbColor={saveCard ? colors.white : colors.backgroundSecondary}
                                     onValueChange={setSaveCard}
                                     value={saveCard}
                                 />
@@ -619,9 +622,9 @@ export default function PaymentScreen({ navigation, route }: any) {
                     disabled={isLoading}
                 >
                     {isLoading ? (
-                        <ActivityIndicator color="#fff" />
+                        <ActivityIndicator color={colors.buttonText} />
                     ) : (
-                        <Text style={styles.payButtonText}>
+                        <Text style={[styles.payButtonText, { color: colors.buttonText }]}>
                             {esRenta ? 'Pagar Renta de Forma Segura' : 'Pagar de Forma Segura'}
                         </Text>
                     )}
@@ -646,23 +649,23 @@ const styles = StyleSheet.create({
     amountValue: { fontSize: 24, fontWeight: 'bold' },
     savedCardsSection: { marginBottom: 24 },
     sectionTitle: { fontSize: 17, fontWeight: '700', marginBottom: 12 },
-    savedCardItem: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderWidth: 2, borderColor: '#E2E8F0', borderRadius: 12, padding: 16, marginBottom: 10 },
-    savedCardItemSelected: { borderColor: '#205EA6', backgroundColor: '#F0F7FF' },
+    savedCardItem: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderWidth: 2, borderColor: palette.gray200, borderRadius: 12, padding: 16, marginBottom: 10 },
+    savedCardItemSelected: { borderColor: palette.brandOrange, backgroundColor: palette.infoSoft },
     savedCardLeft: { flexDirection: 'row', alignItems: 'center', flex: 1 },
     savedCardInfo: { marginLeft: 14, flex: 1 },
     savedCardNumber: { fontSize: 16, fontWeight: '600', letterSpacing: 1 },
-    savedCardExpiry: { fontSize: 13, color: '#7F8C8D', marginTop: 3 },
+    savedCardExpiry: { fontSize: 13, color: palette.gray500, marginTop: 3 },
     savedCardRight: { flexDirection: 'row', alignItems: 'center', gap: 10 },
     deleteCardBtn: { padding: 6 },
     cvcSavedContainer: { marginTop: 8, marginBottom: 12 },
-    newCardButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', padding: 14, borderRadius: 12, borderWidth: 2, borderColor: '#E2E8F0', borderStyle: 'dashed', marginTop: 6 },
-    newCardButtonActive: { borderColor: '#205EA6', backgroundColor: '#F0F7FF' },
-    newCardButtonText: { fontSize: 15, fontWeight: '600', color: '#7F8C8D', marginLeft: 8 },
-    cardVisual: { borderRadius: 16, padding: 24, height: 200, justifyContent: 'space-between', marginBottom: 24, shadowColor: "#000", shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.2, shadowRadius: 15, elevation: 8 },
-    cardVisualNumber: { color: '#FFFFFF', fontSize: 22, letterSpacing: 2, fontWeight: '600' },
+    newCardButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', padding: 14, borderRadius: 12, borderWidth: 2, borderColor: palette.gray200, borderStyle: 'dashed', marginTop: 6 },
+    newCardButtonActive: { borderColor: palette.brandOrange, backgroundColor: palette.infoSoft },
+    newCardButtonText: { fontSize: 15, fontWeight: '600', color: palette.gray500, marginLeft: 8 },
+    cardVisual: { borderRadius: 16, padding: 24, height: 200, justifyContent: 'space-between', marginBottom: 24, shadowColor: palette.black, shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.2, shadowRadius: 15, elevation: 8 },
+    cardVisualNumber: { color: palette.white, fontSize: 22, letterSpacing: 2, fontWeight: '600' },
     cardVisualFooter: { flexDirection: 'row', justifyContent: 'space-between' },
-    cardVisualLabel: { color: 'rgba(255,255,255,0.6)', fontSize: 10, textTransform: 'uppercase', marginBottom: 4 },
-    cardVisualText: { color: '#FFFFFF', fontSize: 14, fontWeight: '500' },
+    cardVisualLabel: { color: palette.whiteOverlay, fontSize: 10, textTransform: 'uppercase', marginBottom: 4 },
+    cardVisualText: { color: palette.white, fontSize: 14, fontWeight: '500' },
     form: { marginBottom: 24 },
     row: { flexDirection: 'row', justifyContent: 'space-between' },
     inputGroup: { marginBottom: 16 },
@@ -672,15 +675,15 @@ const styles = StyleSheet.create({
     fieldErrorText: { fontSize: 12, marginLeft: 4, flex: 1 },
     switchContainer: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 10, padding: 16, borderRadius: 12, borderWidth: 1 },
     switchLabel: { fontSize: 15, fontWeight: '600' },
-    switchSubLabel: { fontSize: 12, color: '#7F8C8D', marginTop: 4 },
+    switchSubLabel: { fontSize: 12, color: palette.gray500, marginTop: 4 },
     payButton: { padding: 18, borderRadius: 12, alignItems: 'center', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 5 },
-    payButtonText: { color: '#FFFFFF', fontSize: 18, fontWeight: 'bold' },
+    payButtonText: { color: palette.white, fontSize: 18, fontWeight: 'bold' },
     secureBadge: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginTop: 16, marginBottom: 40 },
     secureText: { fontSize: 12, marginLeft: 6 },
     errorContainer: { flexDirection: 'row', alignItems: 'center', padding: 16, borderRadius: 12, marginBottom: 20, borderWidth: 1 },
-    errorTextUI: { color: '#E74C3C', marginLeft: 8, fontSize: 15, flex: 1 },
+    errorTextUI: { color: palette.error, marginLeft: 8, fontSize: 15, flex: 1 },
     successContainer: { flexDirection: 'row', padding: 20, borderRadius: 12, marginBottom: 20, borderWidth: 1, alignItems: 'flex-start' },
     successTextContainer: { marginLeft: 12, flex: 1 },
-    successTitle: { color: '#27AE60', fontSize: 18, fontWeight: 'bold', marginBottom: 4 },
+    successTitle: { color: palette.success, fontSize: 18, fontWeight: 'bold', marginBottom: 4 },
     successTextUI: { fontSize: 15, marginBottom: 16, lineHeight: 22 }
 });

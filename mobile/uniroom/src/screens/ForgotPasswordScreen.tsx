@@ -1,3 +1,4 @@
+import { palette } from '../theme/palette';
 import React, { useState } from 'react';
 import {
     ActivityIndicator,
@@ -64,7 +65,7 @@ export default function ForgotPasswordScreen({ navigation }: any) {
         >
             <View style={styles.content}>
                 <View style={styles.header}>
-                    <View style={[styles.iconContainer, { backgroundColor: isDark ? colors.cardBackground : '#EEF2FF' }]}>
+                    <View style={[styles.iconContainer, { backgroundColor: isDark ? colors.cardBackground : palette.infoSoft }]}>
                         <Ionicons name="key-outline" size={48} color={colors.accent} />
                     </View>
                     <Text style={[styles.title, { color: colors.textPrimary }]}>Recuperar contraseña</Text>

@@ -1,3 +1,4 @@
+import { palette } from '../theme/palette';
 import React, { useState, useRef, useEffect } from "react"
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Modal, Animated, Alert, ActivityIndicator } from "react-native"
 import { Calendar } from "react-native-calendars"
@@ -212,7 +213,7 @@ const AgendarCita = ({ navigation, route }: any): React.ReactElement => {
 
             {/* Header */}
             <View style={[styles.header, { backgroundColor: colors.background, borderBottomColor: colors.border }]}>
-                <TouchableOpacity style={[styles.btnBack, { backgroundColor: isDark ? colors.backgroundSecondary : "#EEF4FF" }]} onPress={cerrarConFade}>
+                <TouchableOpacity style={[styles.btnBack, { backgroundColor: isDark ? colors.backgroundSecondary : palette.infoSoft }]} onPress={cerrarConFade}>
                     <MaterialCommunityIcons name="chevron-left" size={26} color={colors.textPrimary} />
                 </TouchableOpacity>
                 <Text style={[styles.headerTitulo, { color: colors.textPrimary }]}>Agendar visita</Text>
@@ -223,8 +224,8 @@ const AgendarCita = ({ navigation, route }: any): React.ReactElement => {
 
                 {/* Hint superior */}
                 <View style={styles.hintContainer}>
-                    <MaterialCommunityIcons name={tieneCitaPendiente ? "clock-alert-outline" : "calendar-search"} size={15} color={tieneCitaPendiente ? "#F39C12" : colors.buttonMain} />
-                    <Text style={[styles.hint, { color: tieneCitaPendiente ? "#F39C12" : colors.buttonMain }]}>
+                    <MaterialCommunityIcons name={tieneCitaPendiente ? "clock-alert-outline" : "calendar-search"} size={15} color={tieneCitaPendiente ? palette.warningStrong : colors.buttonMain} />
+                    <Text style={[styles.hint, { color: tieneCitaPendiente ? palette.warningStrong : colors.buttonMain }]}>
                         {loading
                             ? "Cargando disponibilidad..."
                             : tieneCitaPendiente
@@ -244,14 +245,14 @@ const AgendarCita = ({ navigation, route }: any): React.ReactElement => {
                         style={[
                             styles.pendingBanner,
                             {
-                                backgroundColor: isDark ? "#3A2323" : "#FFF3F2",
-                                borderColor: isDark ? "#E74C3C" : "#F5B7B1",
+                                backgroundColor: isDark ? palette.darkErrorSurfaceAlt : palette.errorSoft,
+                                borderColor: isDark ? palette.error : palette.errorSoftStrong,
                             },
                         ]}
                     >
                         <View style={styles.pendingBannerInfo}>
-                            <MaterialCommunityIcons name="calendar-clock" size={20} color="#E74C3C" />
-                            <Text style={[styles.pendingBannerText, { color: isDark ? "#FADBD8" : "#922B21" }]}>
+                            <MaterialCommunityIcons name="calendar-clock" size={20} color={palette.error} />
+                            <Text style={[styles.pendingBannerText, { color: isDark ? palette.errorSoftStrong : palette.error }]}>
                                 Tienes una cita pendiente de respuesta para este inmueble.
                             </Text>
                         </View>
@@ -261,10 +262,10 @@ const AgendarCita = ({ navigation, route }: any): React.ReactElement => {
                             disabled={cancelandoCita}
                         >
                             {cancelandoCita ? (
-                                <ActivityIndicator size="small" color="#fff" />
+                                <ActivityIndicator size="small" color={palette.white} />
                             ) : (
                                 <>
-                                    <MaterialCommunityIcons name="calendar-remove" size={16} color="#fff" />
+                                    <MaterialCommunityIcons name="calendar-remove" size={16} color={palette.white} />
                                     <Text style={styles.pendingBannerBtnText}>Cancelar cita pendiente</Text>
                                 </>
                             )}
@@ -339,7 +340,7 @@ const AgendarCita = ({ navigation, route }: any): React.ReactElement => {
                     <View style={[styles.resumen, { backgroundColor: colors.buttonMain }]}>
                         <View style={styles.resumenHeader}>
                             <View style={styles.resumenIcon}>
-                                <MaterialCommunityIcons name="clock-check" size={24} color="#fff" />
+                                <MaterialCommunityIcons name="clock-check" size={24} color={palette.white} />
                             </View>
                             <View>
                                 <Text style={styles.resumenTitulo}>Tu cita seleccionada</Text>
@@ -407,7 +408,7 @@ const AgendarCita = ({ navigation, route }: any): React.ReactElement => {
                             disabled={enviando}
                         >
                             {enviando ? (
-                                <ActivityIndicator color="#fff" />
+                                <ActivityIndicator color={palette.white} />
                             ) : (
                                 <Text style={styles.btnPagarTexto}>Confirmar y proceder</Text>
                             )}
@@ -424,7 +425,7 @@ const AgendarCita = ({ navigation, route }: any): React.ReactElement => {
             <Modal visible={showExito} transparent animationType="fade">
                 <View style={styles.modalOverlay}>
                     <View style={[styles.modalCard, { backgroundColor: colors.cardBackground }]}>
-                        <MaterialCommunityIcons name="check-circle" size={60} color="#2ecc71" style={{ marginBottom: 16 }} />
+                        <MaterialCommunityIcons name="check-circle" size={60} color={palette.successBright} style={{ marginBottom: 16 }} />
                         <Text style={[styles.modalTitulo, { color: colors.textPrimary }]}>¡Solicitud enviada!</Text>
                         <Text style={[styles.modalSubtitulo, { color: colors.textSecondary }]}>Tu cita para el {fechaSeleccionada && formatFechaLarga(fechaSeleccionada)} a las {horaSeleccionada && formatHora(horaSeleccionada)} ha sido enviada al arrendador.</Text>
                         <TouchableOpacity style={[styles.btnPagar, { backgroundColor: colors.buttonMain }]} onPress={cerrarConFade}>
@@ -450,12 +451,12 @@ const styles = StyleSheet.create({
     pendingBanner: { marginHorizontal: 16, marginBottom: 8, padding: 14, borderRadius: 16, borderWidth: 1.2, gap: 10 },
     pendingBannerInfo: { flexDirection: "row", alignItems: "center", gap: 8 },
     pendingBannerText: { flex: 1, fontSize: 13, fontWeight: "600", lineHeight: 18 },
-    pendingBannerBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, backgroundColor: "#E74C3C", paddingVertical: 10, paddingHorizontal: 14, borderRadius: 12 },
-    pendingBannerBtnText: { color: "#fff", fontSize: 13, fontWeight: "800" },
+    pendingBannerBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, backgroundColor: palette.error, paddingVertical: 10, paddingHorizontal: 14, borderRadius: 12 },
+    pendingBannerBtnText: { color: palette.white, fontSize: 13, fontWeight: "800" },
     seccionDias: { marginTop: 10, paddingHorizontal: 16 },
     diasScrollContainer: { gap: 12, paddingVertical: 10 },
     diaCard: { width: 70, height: 90, borderRadius: 16, borderWidth: 1, alignItems: "center", justifyContent: "center", padding: 8 },
-    diaCardActivo: { borderWidth: 2, backgroundColor: "rgba(32, 94, 166, 0.05)" },
+    diaCardActivo: { borderWidth: 2, backgroundColor: palette.orangeTint },
     diaMesTexto: { fontSize: 24, fontWeight: "800", marginBottom: 2 },
     diaNombreTexto: { fontSize: 12, fontWeight: "600", textTransform: "uppercase" },
     diaMesAbrevTexto: { fontSize: 11, fontWeight: "500", marginTop: 2, textTransform: "capitalize" },
@@ -465,23 +466,23 @@ const styles = StyleSheet.create({
     horaChip: { paddingVertical: 10, paddingHorizontal: 16, borderRadius: 12, borderWidth: 1, minWidth: (Constants.statusBarHeight > 0 ? 80 : 100) },
     horaChipActivo: { },
     horaTexto: { fontSize: 14, fontWeight: "700" },
-    horaTextoActivo: { color: "#fff" },
+    horaTextoActivo: { color: palette.white },
     resumen: { marginHorizontal: 20, marginTop: 10, borderRadius: 20, padding: 16 },
     resumenHeader: { flexDirection: "row", alignItems: "center", gap: 14 },
-    resumenIcon: { width: 44, height: 44, borderRadius: 12, backgroundColor: "rgba(255,255,255,0.2)", justifyContent: "center", alignItems: "center" },
-    resumenTitulo: { fontSize: 12, color: "rgba(255,255,255,0.7)", fontWeight: "600", marginBottom: 2 },
-    resumenInfo: { fontSize: 15, color: "#fff", fontWeight: "800" },
+    resumenIcon: { width: 44, height: 44, borderRadius: 12, backgroundColor: palette.whiteSoft, justifyContent: "center", alignItems: "center" },
+    resumenTitulo: { fontSize: 12, color: palette.whiteHigh, fontWeight: "600", marginBottom: 2 },
+    resumenInfo: { fontSize: 15, color: palette.white, fontWeight: "800" },
     btnConfirmar: { flexDirection: "row", borderRadius: 20, paddingVertical: 14, marginHorizontal: 20, marginTop: 24, alignItems: "center", justifyContent: "center", gap: 10, borderWidth: 1.5 },
     btnConfirmarTexto: { fontWeight: "800", fontSize: 16 },
-    modalOverlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "center", alignItems: "center", padding: 24 },
-    modalCard: { borderRadius: 24, padding: 32, alignItems: "center", width: "100%", shadowColor: "#000", shadowOpacity: 0.1, shadowRadius: 20, elevation: 10 },
+    modalOverlay: { flex: 1, backgroundColor: palette.overlay, justifyContent: "center", alignItems: "center", padding: 24 },
+    modalCard: { borderRadius: 24, padding: 32, alignItems: "center", width: "100%", shadowColor: palette.black, shadowOpacity: 0.1, shadowRadius: 20, elevation: 10 },
     modalTitulo: { fontSize: 20, fontWeight: "800", marginBottom: 8 },
     modalSubtitulo: { fontSize: 14, textAlign: "center", lineHeight: 20, marginBottom: 20 },
     modalResumen: { width: '100%', borderRadius: 16, padding: 16, marginBottom: 20, gap: 10 },
     modalFila: { flexDirection: 'row', alignItems: 'center', gap: 10 },
     modalFilaTexto: { fontSize: 14, fontWeight: '700' },
     btnPagar: { width: "100%", padding: 16, borderRadius: 12, alignItems: "center", marginBottom: 12 },
-    btnPagarTexto: { color: "#fff", fontWeight: "bold", fontSize: 16 },
+    btnPagarTexto: { color: palette.white, fontWeight: "bold", fontSize: 16 },
     btnCancelar: { padding: 12 },
     btnCancelarTexto: { fontSize: 15, fontWeight: "600" },
 })

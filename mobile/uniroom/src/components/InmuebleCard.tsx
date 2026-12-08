@@ -11,6 +11,8 @@ import Animated, {
 import { useTheme } from '../context/ThemeContext';
 import { Inmueble } from '../types/properties';
 import { useMotionConfig } from '../hooks/useMotionConfig';
+import { Card } from '../ui/Card';
+import { fonts, radius } from '../ui/tokens';
 
 interface InmuebleCardProps {
     inmueble: Inmueble;
@@ -65,73 +67,80 @@ export const InmuebleCard = ({
     const accessibilitySummary = `${inmueble.titulo}, ubicado en ${inmueble.ubicacion}, $${inmueble.precio.toLocaleString('es-MX')} por mes${showStatus ? `, estado ${estadoLabel}` : ''}`;
 
     const CardContent = (
-        <Animated.View
-            style={[
-                styles.card,
-                {
-                    backgroundColor: colors.cardBackground,
-                    shadowColor: isDark ? 'transparent' : '#000',
-                    borderColor: isFocused ? colors.accent : 'transparent',
-                    borderWidth: isFocused ? 2 : 0,
-                },
-                isFocused && Platform.OS === 'web'
-                    ? ({ outlineColor: colors.accent, outlineStyle: 'solid', outlineWidth: 2 } as any)
-                    : null,
-                cardAnimatedStyle,
-            ]}
-        >
-            <Image
-                source={typeof inmueble.foto === 'object' ? inmueble.foto : { uri: inmueble.foto }}
-                style={styles.cardFoto}
-                accessibilityIgnoresInvertColors
-            />
-            <View style={styles.cardInfo}>
-                <View style={styles.cardInfoTop}>
-                    <View style={{ flex: 1 }}>
-                        <Text style={[styles.cardTitulo, { color: colors.textPrimary }]} numberOfLines={1}>
-                            {inmueble.titulo}
-                        </Text>
-                        <View style={styles.cardUbicacionRow}>
-                            <MaterialCommunityIcons name="map-marker" size={13} color={colors.accent} />
-                            <Text style={[styles.cardUbicacion, { color: colors.textSecondary }]} numberOfLines={1}>
-                                {inmueble.ubicacion}
+        <Animated.View style={cardAnimatedStyle}>
+            <Card
+                variant="elevated"
+                style={[
+                    styles.card,
+                    {
+                        borderColor: isFocused ? colors.accent : 'transparent',
+                        borderWidth: isFocused ? 2 : 0,
+                        shadowColor: isDark ? 'transparent' : colors.shadow,
+                    },
+                    isFocused && Platform.OS === 'web'
+                        ? ({ outlineColor: colors.accent, outlineStyle: 'solid', outlineWidth: 2 } as any)
+                        : null,
+                ]}
+            >
+                <Image
+                    source={typeof inmueble.foto === 'object' ? inmueble.foto : { uri: inmueble.foto }}
+                    style={styles.cardFoto}
+                    accessibilityIgnoresInvertColors
+                />
+                <View style={styles.cardInfo}>
+                    <View style={styles.cardInfoTop}>
+                        <View style={{ flex: 1 }}>
+                            <Text style={[styles.cardTitulo, { color: colors.textPrimary }]} numberOfLines={1}>
+                                {inmueble.titulo}
+                            </Text>
+                            <View style={styles.cardUbicacionRow}>
+                                <MaterialCommunityIcons name="map-marker" size={13} color={colors.accent} />
+                                <Text style={[styles.cardUbicacion, { color: colors.textSecondary }]} numberOfLines={1}>
+                                    {inmueble.ubicacion}
+                                </Text>
+                            </View>
+                            <Text style={[styles.cardDescripcion, { color: colors.textSecondary }]} numberOfLines={2}>
+                                {inmueble.descripcion}
                             </Text>
                         </View>
-                        <Text style={[styles.cardDescripcion, { color: colors.textSecondary }]} numberOfLines={2}>
-                            {inmueble.descripcion}
-                        </Text>
+                        {rightAction}
                     </View>
-                    {rightAction}
-                </View>
-                <View style={styles.cardFooter}>
-                    <Text style={[styles.cardPrecio, { color: colors.buttonMain }]}>
-                        ${inmueble.precio.toLocaleString('es-MX')}
-                        <Text style={[styles.cardMes, { color: colors.textSecondary }]}> / mes</Text>
-                    </Text>
-                    {showStatus && (
-                        <Animated.View
-                            style={[
-                                styles.badge,
-                                inmueble.estado === 'publicado'
-                                    ? [styles.badgePublicado, { backgroundColor: colors.accent, borderColor: colors.accent }]
-                                    : [styles.badgePendiente, { backgroundColor: isDark ? colors.backgroundSecondary : '#FFFFFF', borderColor: colors.buttonMain }],
-                                badgeAnimatedStyle,
-                            ]}
-                        >
-                            <Text
+                    <View style={styles.cardFooter}>
+                        <Text style={[styles.cardPrecio, { color: colors.textPrimary }]}>
+                            ${inmueble.precio.toLocaleString('es-MX')}
+                            <Text style={[styles.cardMes, { color: colors.textSecondary }]}> / mes</Text>
+                        </Text>
+                        {showStatus && (
+                            <Animated.View
                                 style={[
-                                    styles.badgeTexto,
+                                    styles.badge,
                                     inmueble.estado === 'publicado'
-                                        ? styles.badgeTextoPublicado
-                                        : [styles.badgeTextoPendiente, { color: colors.buttonMain }],
+                                        ? [styles.badgePublicado, { backgroundColor: colors.buttonMain, borderColor: colors.buttonMain }]
+                                        : [
+                                            styles.badgePendiente,
+                                            {
+                                                backgroundColor: colors.cardBackground,
+                                                borderColor: colors.lightOrange,
+                                            },
+                                        ],
+                                    badgeAnimatedStyle,
                                 ]}
                             >
-                                {estadoLabel}
-                            </Text>
-                        </Animated.View>
-                    )}
+                                <Text
+                                    style={[
+                                        styles.badgeTexto,
+                                        inmueble.estado === 'publicado'
+                                            ? [styles.badgeTextoPublicado, { color: colors.buttonText }]
+                                            : [styles.badgeTextoPendiente, { color: colors.textPrimary }],
+                                    ]}
+                                >
+                                    {estadoLabel}
+                                </Text>
+                            </Animated.View>
+                        )}
+                    </View>
                 </View>
-            </View>
+            </Card>
         </Animated.View>
     );
 
@@ -169,6 +178,7 @@ const styles = StyleSheet.create({
     card: {
         borderRadius: 14,
         overflow: 'hidden',
+        padding: 0,
         elevation: 2,
         shadowOffset: { width: 0, height: 2 },
         shadowOpacity: 0.08,
@@ -190,8 +200,8 @@ const styles = StyleSheet.create({
         gap: 8,
     },
     cardTitulo: {
+        fontFamily: fonts.semibold,
         fontSize: 16,
-        fontWeight: '700',
     },
     cardUbicacionRow: {
         flexDirection: 'row',
@@ -200,10 +210,12 @@ const styles = StyleSheet.create({
         marginTop: 10,
     },
     cardUbicacion: {
+        fontFamily: fonts.regular,
         fontSize: 12,
         flex: 1,
     },
     cardDescripcion: {
+        fontFamily: fonts.regular,
         fontSize: 14,
         marginTop: 10,
     },
@@ -213,15 +225,15 @@ const styles = StyleSheet.create({
         justifyContent: 'space-between',
     },
     cardPrecio: {
+        fontFamily: fonts.semibold,
         fontSize: 18,
-        fontWeight: '800',
     },
     cardMes: {
+        fontFamily: fonts.regular,
         fontSize: 12,
-        fontWeight: '400',
     },
     badge: {
-        borderRadius: 12,
+        borderRadius: radius.md,
         paddingVertical: 4,
         paddingHorizontal: 10,
     },
@@ -232,11 +244,9 @@ const styles = StyleSheet.create({
         borderWidth: 1.5,
     },
     badgeTexto: {
+        fontFamily: fonts.semibold,
         fontSize: 12,
-        fontWeight: '700',
     },
-    badgeTextoPublicado: {
-        color: '#ffffff',
-    },
+    badgeTextoPublicado: {},
     badgeTextoPendiente: {},
 });

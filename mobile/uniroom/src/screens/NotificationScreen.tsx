@@ -1,3 +1,4 @@
+import { palette } from '../theme/palette';
 import React, { useState, useEffect, useRef } from "react";
 import { GestureHandlerRootView, Swipeable } from 'react-native-gesture-handler';
 import { 
@@ -670,7 +671,7 @@ export default function NotificationScreen() {
           style={[
             styles.tarjeta, 
             { backgroundColor: colors.cardBackground, borderBottomColor: colors.border },
-            !item.leida && [styles.tarjetaNoLeida, { backgroundColor: isDark ? '#1a2634' : '#f0f7ff', borderLeftColor: colors.buttonMain }]
+            !item.leida && [styles.tarjetaNoLeida, { backgroundColor: isDark ? palette.gray900 : palette.infoSoft, borderLeftColor: colors.buttonMain }]
           ]}
           onPress={() => abrirDetalle(item)}
         >
@@ -680,7 +681,7 @@ export default function NotificationScreen() {
                  <Image source={{ uri: fotoUrl }} style={styles.avatarMiniatura} />
                ) : (
                  <View style={[styles.avatarMiniatura, { backgroundColor: colors.buttonMain, justifyContent: 'center', alignItems: 'center' }]}>
-                   <Text style={{ color: '#fff', fontSize: 10, fontWeight: 'bold' }}>{item.remitente.charAt(0)}</Text>
+                   <Text style={{ color: palette.white, fontSize: 10, fontWeight: 'bold' }}>{item.remitente.charAt(0)}</Text>
                  </View>
                )}
                <Text style={[styles.titulo, { color: colors.textPrimary }, !item.leida && styles.textoNegrita]} numberOfLines={1}>{item.titulo}</Text>
@@ -690,9 +691,9 @@ export default function NotificationScreen() {
           <View style={styles.remitenteRow}>
             <Text style={[styles.remitenteLista, { color: colors.textSecondary }]}>{item.remitente}</Text>
             {rating > 0 && (
-              <View style={[styles.ratingBadgeLista, { backgroundColor: isDark ? '#3a301a' : '#FFF8E1' }]}>
-                <Ionicons name="star" size={12} color="#FFD700" />
-                <Text style={[styles.ratingTextLista, { color: isDark ? '#f1c40f' : '#F57F17' }]}>{rating.toFixed(1)}</Text>
+              <View style={[styles.ratingBadgeLista, { backgroundColor: isDark ? palette.darkWarningSurface : palette.warningSoft }]}>
+                <Ionicons name="star" size={12} color={palette.gold} />
+                <Text style={[styles.ratingTextLista, { color: isDark ? palette.gold : palette.warning }]}>{rating.toFixed(1)}</Text>
               </View>
             )}
           </View>
@@ -728,7 +729,7 @@ export default function NotificationScreen() {
 
         {/* TOOLTIP FLOTANTE */}
         {tooltip.visible && (
-          <View style={[styles.contenedorTooltip, { backgroundColor: isDark ? '#444' : 'rgba(0,0,0,0.8)' }]}>
+          <View style={[styles.contenedorTooltip, { backgroundColor: isDark ? palette.gray700 : palette.overlayStrong }]}>
             <Text style={styles.textoTooltip}>{tooltip.message}</Text>
           </View>
         )}
@@ -787,7 +788,7 @@ export default function NotificationScreen() {
                       onPress={() => responderSolicitud(notificacionSeleccionada, true)}
                       disabled={procesandoAccion}
                     >
-                      {procesandoAccion ? <ActivityIndicator color="#fff" /> : <Text style={styles.textoBotonAceptar}>Aceptar</Text>}
+                      {procesandoAccion ? <ActivityIndicator color={palette.white} /> : <Text style={styles.textoBotonAceptar}>Aceptar</Text>}
                     </TouchableOpacity>
                     <TouchableOpacity 
                       style={[styles.botonRechazar, procesandoAccion && { opacity: 0.7 }]} 
@@ -824,7 +825,7 @@ export default function NotificationScreen() {
                       onPress={() => marcarRealizada(notificacionSeleccionada)}
                       disabled={procesandoAccion}
                     >
-                      {procesandoAccion ? <ActivityIndicator color="#fff" /> : <Text style={styles.textoBotonRentar}>Marcar visita realizada</Text>}
+                      {procesandoAccion ? <ActivityIndicator color={palette.white} /> : <Text style={styles.textoBotonRentar}>Marcar visita realizada</Text>}
                     </TouchableOpacity>
                   </View>
                 )}
@@ -837,7 +838,7 @@ export default function NotificationScreen() {
                       onPress={() => responderDecisionRenta(notificacionSeleccionada, true)}
                       disabled={procesandoAccion}
                     >
-                      {procesandoAccion ? <ActivityIndicator color="#fff" /> : <Text style={styles.textoBotonAceptar}>Aceptar Renta</Text>}
+                      {procesandoAccion ? <ActivityIndicator color={palette.white} /> : <Text style={styles.textoBotonAceptar}>Aceptar Renta</Text>}
                     </TouchableOpacity>
                     <TouchableOpacity 
                       style={[styles.botonRechazar, procesandoAccion && { opacity: 0.7 }]} 
@@ -858,7 +859,7 @@ export default function NotificationScreen() {
                       disabled={procesandoAccion}
                     >
                       {procesandoAccion ? (
-                        <ActivityIndicator color="#fff" />
+                        <ActivityIndicator color={palette.white} />
                       ) : (
                         <Text style={styles.textoBotonRechazar}>Cancelar solicitud de cita</Text>
                       )}
@@ -906,7 +907,7 @@ export default function NotificationScreen() {
                         setModalCalificarEstudianteVisible(true);
                       }}
                     >
-                      <Ionicons name="star" size={20} color="#fff" />
+                      <Ionicons name="star" size={20} color={palette.white} />
                       <Text style={styles.textoBotonRentar}>Calificar Estudiante</Text>
                     </TouchableOpacity>
                   </View>
@@ -969,7 +970,7 @@ export default function NotificationScreen() {
               />
               
               <View style={styles.contenedorBotonesForm}>
-                <TouchableOpacity style={[styles.botonCancelar, { backgroundColor: isDark ? '#333' : '#f0f0f0' }]} onPress={() => { setModalFormularioVisible(false); setDestinatarioSeleccionado(null); }}>
+                <TouchableOpacity style={[styles.botonCancelar, { backgroundColor: isDark ? palette.gray700 : palette.gray100 }]} onPress={() => { setModalFormularioVisible(false); setDestinatarioSeleccionado(null); }}>
                   <Text style={[styles.textoBotonCancelar, { color: colors.textSecondary }]}>Cancelar</Text>
                 </TouchableOpacity>
                 <TouchableOpacity style={[styles.botonEnviar, { backgroundColor: colors.buttonMain }]} onPress={enviarReporte}>
@@ -1006,7 +1007,7 @@ export default function NotificationScreen() {
                     <Ionicons
                       name={star <= ratingEstudiante ? "star" : "star-outline"}
                       size={40}
-                      color={star <= ratingEstudiante ? "#f39c12" : "#ccc"}
+                      color={star <= ratingEstudiante ? palette.warningStrong : palette.gray300}
                     />
                   </TouchableOpacity>
                 ))}
@@ -1029,7 +1030,7 @@ export default function NotificationScreen() {
                 disabled={enviandoCalificacion}
               >
                 {enviandoCalificacion ? (
-                  <ActivityIndicator color="#fff" />
+                  <ActivityIndicator color={palette.white} />
                 ) : (
                   <Text style={styles.ratingSubmitBtnText}>Enviar Calificación</Text>
                 )}
@@ -1058,7 +1059,7 @@ const styles = StyleSheet.create({
   ratingBadgeLista: { flexDirection: "row", alignItems: "center", paddingHorizontal: 6, paddingVertical: 2, borderRadius: 10, gap: 2 },
   ratingTextLista: { fontSize: 12, fontWeight: "bold" },
   mensajeResumen: { fontSize: 14, marginTop: 6 },
-  botonFlotanteCircular: { position: 'absolute', bottom: 90, right: 20, padding: 16, borderRadius: 30, elevation: 4, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.2, shadowRadius: 2, justifyContent: 'center', alignItems: 'center', zIndex: 10 },
+  botonFlotanteCircular: { position: 'absolute', bottom: 90, right: 20, padding: 16, borderRadius: 30, elevation: 4, shadowColor: palette.black, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.2, shadowRadius: 2, justifyContent: 'center', alignItems: 'center', zIndex: 10 },
   contenedorEncabezado: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', width: '100%', marginTop: 6, marginBottom: 10 },
   iconosEncabezado: { flexDirection: 'row', alignItems: 'center', gap: 15 },
   botonIconoHeader: { padding: 4 },
@@ -1073,11 +1074,11 @@ const styles = StyleSheet.create({
     zIndex: 100,
   },
   textoTooltip: {
-    color: '#fff',
+    color: palette.white,
     fontSize: 12,
     fontWeight: '600',
   },
-  contenedorEliminarSwipe: { backgroundColor: '#ff0056', justifyContent: 'center', alignItems: 'center', width: 80, height: '90%', marginTop: 5, borderRadius: 10, marginLeft: 10 },
+  contenedorEliminarSwipe: { backgroundColor: palette.error, justifyContent: 'center', alignItems: 'center', width: 80, height: '90%', marginTop: 5, borderRadius: 10, marginLeft: 10 },
   contenedorModal: { flex: 1 },
   barraSuperiorModal: { padding: 16, borderBottomWidth: 1 },
   botonCerrar: { fontSize: 16, fontWeight: "bold" },
@@ -1085,12 +1086,12 @@ const styles = StyleSheet.create({
   tituloModal: { fontSize: 22, fontWeight: "bold", marginBottom: 16 },
   infoRemitente: { flexDirection: "row", alignItems: "center", marginBottom: 16 },
   avatarCircular: { width: 40, height: 40, borderRadius: 20, justifyContent: "center", alignItems: "center", marginRight: 12 },
-  letraAvatar: { color: "#fff", fontSize: 18, fontWeight: "bold" },
+  letraAvatar: { color: palette.white, fontSize: 18, fontWeight: "bold" },
   nombreRemitente: { fontSize: 16, fontWeight: "bold" },
   fechaModal: { fontSize: 13 },
   separador: { height: 1, marginBottom: 16 },
   mensajeCompleto: { fontSize: 16, lineHeight: 24 },
-  fondoOscuroModal: { flex: 1, backgroundColor: "rgba(0,0,0,0.6)", justifyContent: "center", alignItems: "center", padding: 16 },
+  fondoOscuroModal: { flex: 1, backgroundColor: palette.overlay, justifyContent: "center", alignItems: "center", padding: 16 },
   tarjetaFormulario: { width: "100%", borderRadius: 12, padding: 20 },
   tituloFormulario: { fontSize: 20, fontWeight: "bold", marginBottom: 20, textAlign: "center" },
   labelInput: { fontSize: 15, fontWeight: "bold", marginBottom: 6 },
@@ -1100,17 +1101,17 @@ const styles = StyleSheet.create({
   botonCancelar: { flex: 1, padding: 14, borderRadius: 6, marginRight: 8, alignItems: "center" },
   textoBotonCancelar: { fontSize: 16, fontWeight: "bold" },
   botonEnviar: { flex: 1, padding: 14, borderRadius: 6, marginLeft: 8, alignItems: "center" },
-  textoBotonEnviar: { fontSize: 16, color: "#fff", fontWeight: "bold" },
+  textoBotonEnviar: { fontSize: 16, color: palette.white, fontWeight: "bold" },
   contenedorScrollChips: { height: 40, marginBottom: 16 },
   chipContacto: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16, marginRight: 8, borderWidth: 1, justifyContent: "center" },
   chipSeleccionado: { },
   textoChip: { fontSize: 14 },
-  textoChipSeleccionado: { color: "#fff", fontWeight: "bold" },
+  textoChipSeleccionado: { color: palette.white, fontWeight: "bold" },
   botonesRespuesta: { flexDirection: "row", justifyContent: "space-around", marginTop: 24, flexWrap: "wrap", gap: 12 },
-  botonAceptar: { backgroundColor: "#2B9348", paddingVertical: 12, paddingHorizontal: 24, borderRadius: 30 },
-  textoBotonAceptar: { color: "#fff", fontWeight: "bold" },
-  botonRechazar: { backgroundColor: "#DC2F02", paddingVertical: 12, paddingHorizontal: 24, borderRadius: 30 },
-  textoBotonRechazar: { color: "#fff", fontWeight: "bold" },
+  botonAceptar: { backgroundColor: palette.success, paddingVertical: 12, paddingHorizontal: 24, borderRadius: 30 },
+  textoBotonAceptar: { color: palette.white, fontWeight: "bold" },
+  botonRechazar: { backgroundColor: palette.errorStrong, paddingVertical: 12, paddingHorizontal: 24, borderRadius: 30 },
+  textoBotonRechazar: { color: palette.white, fontWeight: "bold" },
   botonRentar: { 
     paddingVertical: 12, 
     paddingHorizontal: 32, 
@@ -1120,10 +1121,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 8
   },
-  textoBotonRentar: { color: "#fff", fontWeight: "bold" },
+  textoBotonRentar: { color: palette.white, fontWeight: "bold" },
   ratingOverlay: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.45)",
+    backgroundColor: palette.overlay,
     justifyContent: "center",
     alignItems: "center",
     padding: 24,
@@ -1171,6 +1172,6 @@ const styles = StyleSheet.create({
   ratingSubmitBtnText: {
     fontSize: 15,
     fontWeight: "700",
-    color: "#fff",
+    color: palette.white,
   },
 });

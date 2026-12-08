@@ -1,3 +1,4 @@
+import { palette } from '../theme/palette';
 import React, { useState, useEffect } from 'react';
 import {
     StyleSheet,
@@ -177,9 +178,9 @@ export default function ProfileScreen({ navigation, route }: any) {
                 <FadeInView delay={20} translateY={12} scaleFrom={0.96} style={styles.header}>
                     <Image source={imagenPerfil} style={[styles.profilePic, { borderColor: colors.cardBackground }]} accessibilityLabel="Foto de perfil" />
                     <Text style={[styles.userName, { color: colors.textPrimary }]} accessibilityRole="header">{userData.nombre + " " + userData.apellidos}</Text>
-                    <View style={[styles.ratingBadge, { backgroundColor: isDark ? colors.cardBackground : '#0F2C4F' }]} accessible={true} accessibilityLabel={`Calificación de usuario: ${userData.rating > 0 ? userData.rating : 0} estrellas`}>
+                    <View style={[styles.ratingBadge, { backgroundColor: isDark ? colors.cardBackground : palette.brandNavy }]} accessible={true} accessibilityLabel={`Calificación de usuario: ${userData.rating > 0 ? userData.rating : 0} estrellas`}>
                         <Text style={styles.ratingText}>{userData.rating > 0 ? userData.rating : "0"}</Text>
-                        <Ionicons name="star" size={16} color="#FFD700" />
+                        <Ionicons name="star" size={16} color={palette.gold} />
                     </View>
                 </FadeInView>
 
@@ -257,7 +258,7 @@ export default function ProfileScreen({ navigation, route }: any) {
                             <Text style={{ fontSize: 17, fontWeight: '700', color: colors.textPrimary, marginLeft: 8 }}>Mis Tarjetas</Text>
                         </View>
                         {savedCards.map((card: any) => (
-                            <View key={card.id} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colors.border || '#E2E8F0' }}>
+                            <View key={card.id} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colors.border || palette.gray200 }}>
                                 <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
                                     <FontAwesome name={getCardIcon(card.payment_method?.id) as any} size={24} color={colors.textSecondary} />
                                     <View style={{ marginLeft: 12 }}>
@@ -268,7 +269,7 @@ export default function ProfileScreen({ navigation, route }: any) {
                                     </View>
                                 </View>
                                 <TouchableOpacity onPress={() => deleteCard(card.id)} style={{ padding: 8 }} accessibilityRole="button" accessibilityLabel={`Eliminar tarjeta terminada en ${card.last_four_digits}`}>
-                                    <MaterialCommunityIcons name="trash-can-outline" size={18} color="#E74C3C" />
+                                    <MaterialCommunityIcons name="trash-can-outline" size={18} color={palette.error} />
                                 </TouchableOpacity>
                             </View>
                         ))}
@@ -391,17 +392,17 @@ const styles = StyleSheet.create({
         height: 150,
         borderRadius: 100,
         borderWidth: 4,
-        borderColor: '#FFFFFF',
+        borderColor: palette.white,
         marginBottom: 15,
     },
     userName: {
         fontSize: 24,
         fontWeight: 'bold',
-        color: '#0F2C4F',
+        color: palette.brandNavy,
     },
     ratingBadge: {
         flexDirection: 'row',
-        backgroundColor: '#0F2C4F',
+        backgroundColor: palette.brandNavy,
         paddingHorizontal: 12,
         paddingVertical: 4,
         borderRadius: 20,
@@ -409,17 +410,17 @@ const styles = StyleSheet.create({
         marginTop: 8,
     },
     ratingText: {
-        color: '#FFFFFF',
+        color: palette.white,
         marginLeft: 0,
         marginRight: 5,
         fontWeight: 'bold',
     },
     card: {
-        backgroundColor: '#FFFFFF',
+        backgroundColor: palette.white,
         width: '100%',
         borderRadius: 20,
         padding: 20,
-        shadowColor: '#000',
+        shadowColor: palette.black,
         shadowOffset: { width: 0, height: 2 },
         shadowOpacity: 0.1,
         shadowRadius: 10,
@@ -434,7 +435,7 @@ const styles = StyleSheet.create({
     iconContainer: {
         width: 45,
         height: 45,
-        backgroundColor: '#DCEEFF',
+        backgroundColor: palette.brandBeige,
         borderRadius: 12,
         justifyContent: 'center',
         alignItems: 'center',
@@ -445,17 +446,17 @@ const styles = StyleSheet.create({
     },
     label: {
         fontSize: 12,
-        color: '#7F8C8D',
+        color: palette.gray500,
         textTransform: 'uppercase',
         letterSpacing: 1,
     },
     value: {
         fontSize: 16,
-        color: '#0F2C4F',
+        color: palette.brandNavy,
         fontWeight: '600',
     },
     editButton: {
-        backgroundColor: '#205EA6',
+        backgroundColor: palette.brandOrange,
         flexDirection: 'row',
         width: '100%',
         padding: 16,
@@ -465,7 +466,7 @@ const styles = StyleSheet.create({
         marginBottom: 20,
     },
     final_button: {
-        backgroundColor: '#205EA6',
+        backgroundColor: palette.brandOrange,
         flexDirection: 'row',
         width: '100%',
         padding: 16,
@@ -476,18 +477,18 @@ const styles = StyleSheet.create({
         
     },
     editButtonText: {
-        color: '#FFFFFF',
+        color: palette.white,
         fontSize: 18,
         fontWeight: 'bold',
         marginLeft: 10,
     },
     modalOverlay: {
         flex: 1,
-        backgroundColor: 'rgba(0,0,0,0.5)',
+        backgroundColor: palette.overlay,
         justifyContent: 'flex-end',
     },
     modalContent: {
-        backgroundColor: '#FFFFFF',
+        backgroundColor: palette.white,
         borderTopLeftRadius: 25,
         borderTopRightRadius: 25,
         height: '70%',
@@ -503,21 +504,21 @@ const styles = StyleSheet.create({
     modalTitle: {
         fontSize: 22,
         fontWeight: 'bold',
-        color: '#0F2C4F',
+        color: palette.brandNavy,
     },
     noTransactionsText: {
         textAlign: 'center',
-        color: '#7F8C8D',
+        color: palette.gray500,
         marginTop: 30,
         fontSize: 16,
     },
     transactionCard: {
-        backgroundColor: '#F8F9F9',
+        backgroundColor: palette.gray50,
         padding: 15,
         borderRadius: 12,
         marginBottom: 15,
         borderWidth: 1,
-        borderColor: '#EAECEE',
+        borderColor: palette.gray100,
     },
     transactionHeader: {
         flexDirection: 'row',
@@ -526,7 +527,7 @@ const styles = StyleSheet.create({
         marginBottom: 10,
     },
     transactionDate: {
-        color: '#7F8C8D',
+        color: palette.gray500,
         fontSize: 14,
         textTransform: 'capitalize',
     },
@@ -543,32 +544,32 @@ const styles = StyleSheet.create({
     transactionAmount: {
         fontSize: 20,
         fontWeight: 'bold',
-        color: '#0F2C4F',
+        color: palette.brandNavy,
         marginBottom: 5,
     },
     transactionDesc: {
         fontSize: 14,
-        color: '#2E4053',
+        color: palette.gray900,
         marginBottom: 5,
     },
     transactionId: {
         fontSize: 12,
-        color: '#95A5A6',
+        color: palette.gray500,
     },
     logoutOverlay: {
         flex: 1,
-        backgroundColor: 'rgba(0,0,0,0.5)',
+        backgroundColor: palette.overlay,
         justifyContent: 'center',
         alignItems: 'center',
         padding: 24,
     },
     logoutCard: {
-        backgroundColor: '#FFFFFF',
+        backgroundColor: palette.white,
         borderRadius: 24,
         padding: 32,
         alignItems: 'center',
         width: '100%',
-        shadowColor: '#000',
+        shadowColor: palette.black,
         shadowOffset: { width: 0, height: 10 },
         shadowOpacity: 0.2,
         shadowRadius: 20,
@@ -577,12 +578,12 @@ const styles = StyleSheet.create({
     logoutTitle: {
         fontSize: 22,
         fontWeight: 'bold',
-        color: '#0F2C4F',
+        color: palette.brandNavy,
         marginBottom: 8,
     },
     logoutMessage: {
         fontSize: 15,
-        color: '#666',
+        color: palette.gray600,
         textAlign: 'center',
         lineHeight: 22,
         marginBottom: 24,
@@ -599,20 +600,20 @@ const styles = StyleSheet.create({
         alignItems: 'center',
     },
     logoutBtnCancel: {
-        backgroundColor: '#F0F4F8',
+        backgroundColor: palette.gray100,
         borderWidth: 1,
-        borderColor: '#DCEEFF',
+        borderColor: palette.brandBeige,
     },
     logoutBtnCancelText: {
-        color: '#0F2C4F',
+        color: palette.brandNavy,
         fontWeight: '600',
         fontSize: 16,
     },
     logoutBtnConfirm: {
-        backgroundColor: '#205EA6',
+        backgroundColor: palette.brandOrange,
     },
     logoutBtnConfirmText: {
-        color: '#FFFFFF',
+        color: palette.white,
         fontWeight: 'bold',
         fontSize: 16,
     },

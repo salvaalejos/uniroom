@@ -1,3 +1,4 @@
+import { palette } from '../theme/palette';
 export type Stop = {
   name: string;
   latitude: number;
@@ -15,7 +16,7 @@ export const TRANSPORT_ROUTES: TransportRoute[] = [
   {
     id: 1,
     name: "2A",
-    color: "#00C2FF",
+    color: palette.info,
     stops: [
       { name: "Tec", latitude: 19.721056, longitude: -101.187234 },
       { name: "Sal-Salamanca", latitude: 19.721313, longitude: -101.188282 },
@@ -51,7 +52,7 @@ export const TRANSPORT_ROUTES: TransportRoute[] = [
   {
     id: 2,
     name: "Circuito 1",
-    color: "#6E6E6E",
+    color: palette.gray600,
     stops: [
       { name: "Sal-Quiroga", latitude: 19.700457, longitude: -101.243074 },
       { name: "Central", latitude: 19.719381, longitude: -101.225687 },
@@ -76,7 +77,7 @@ export const TRANSPORT_ROUTES: TransportRoute[] = [
   {
     id: 3,
     name: "Base",
-    color: "#6E6E6E",
+    color: palette.gray600,
     stops: [
       { name: "Parada 1 Base", latitude: 19.710457, longitude: -101.233074 },
       { name: "Parada 2 Base", latitude: 19.715381, longitude: -101.225687 },
@@ -86,7 +87,7 @@ export const TRANSPORT_ROUTES: TransportRoute[] = [
   {
     id: 4,
     name: "Pedregal",
-    color: "#6E6E6E",
+    color: palette.gray600,
     stops: [
       { name: "Pedregal 1", latitude: 19.720457, longitude: -101.223074 },
       { name: "Pedregal 2", latitude: 19.725381, longitude: -101.215687 },
@@ -96,7 +97,7 @@ export const TRANSPORT_ROUTES: TransportRoute[] = [
   {
     id: 5,
     name: "5 Tec",
-    color: "#ff0000",
+    color: palette.error,
     stops: [
       { name: "NinArt", latitude: 19.697644, longitude: -101.254264 },
       { name: "SJuan", latitude: 19.698751, longitude: -101.249081 },
@@ -126,7 +127,7 @@ export const TRANSPORT_ROUTES: TransportRoute[] = [
   {
     id: 6,
     name: "4A",
-    color: "#ff0000",
+    color: palette.error,
     stops: [
       { name: "NinArt", latitude: 19.697644, longitude: -101.254264 },
       { name: "SJuan", latitude: 19.698751, longitude: -101.249081 },

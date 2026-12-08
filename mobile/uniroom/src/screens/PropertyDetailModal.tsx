@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import {
   Modal, View, Text, ScrollView, Image, TouchableOpacity, TextInput,
   StyleSheet, Dimensions, Alert, Platform
@@ -9,6 +9,8 @@ import { useVideoPlayer, VideoView } from 'expo-video';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { solicitarCita } from '../services/api';
 import type { Propiedad } from '../data/propiedades';
+import { useTheme } from '../context/ThemeContext';
+import type { ThemeColors } from '../theme/colors';
 
 const { width, height } = Dimensions.get('window');
 const ANFITRION = require('../default_images/anfi.jpg');
@@ -35,6 +37,8 @@ export default function PropertyDetailModal({
   visible, onClose, propiedad, puedeOpinar, onAlquilar, modoActual, propiedadRentadaId, currentUserId = 'estudiante1'
 }: Props) {
   const insets = useSafeAreaInsets();
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const scrollRef = useRef<ScrollView>(null);
   const [favorito, setFavorito] = useState(false);
   const [imagenActual, setImagenActual] = useState(0);
@@ -125,10 +129,10 @@ export default function PropertyDetailModal({
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <View style={[styles.container, { paddingTop: insets.top }]}>
         <TouchableOpacity style={[styles.btnCerrar, { top: insets.top + 16 }]} onPress={onClose}>
-          <MaterialCommunityIcons name="chevron-left" size={28} color="#1a1a2a" />
+          <MaterialCommunityIcons name="chevron-left" size={28} color={colors.textPrimary} />
         </TouchableOpacity>
         <TouchableOpacity style={[styles.btnFavorito, { top: insets.top + 16 }]} onPress={() => setFavorito(!favorito)}>
-          <MaterialCommunityIcons name={favorito ? "heart" : "heart-outline"} size={26} color={favorito ? "#e74c3c" : "#1a1a2e"} />
+          <MaterialCommunityIcons name={favorito ? "heart" : "heart-outline"} size={26} color={favorito ? colors.error : colors.textPrimary} />
         </TouchableOpacity>
 
         <ScrollView showsVerticalScrollIndicator={false} style={styles.scrollPrincipal} contentContainerStyle={styles.scrollContent}>
@@ -163,7 +167,7 @@ export default function PropertyDetailModal({
                     <Image source={item.src} style={[styles.miniatura, imagenActual === i && styles.miniaturaActiva]} />
                   ) : (
                     <View style={[styles.miniatura, styles.miniaturaVideo, imagenActual === i && styles.miniaturaActiva]}>
-                      <MaterialCommunityIcons name="play-circle" size={28} color="#fff" />
+                      <MaterialCommunityIcons name="play-circle" size={28} color={colors.buttonText} />
                     </View>
                   )}
                 </TouchableOpacity>
@@ -187,7 +191,7 @@ export default function PropertyDetailModal({
                       <MaterialCommunityIcons
                         name={i <= (miCalificacion || Math.round(propiedad.calificacion)) ? "star" : "star-outline"}
                         size={30}
-                        color="#f39c12"
+                        color={colors.buttonMain}
                       />
                     </TouchableOpacity>
                   ))}
@@ -206,7 +210,7 @@ export default function PropertyDetailModal({
               <View><Text style={styles.anfitrionLabel}>Anfitrión</Text><Text style={styles.anfitrionNombre}>{propiedad.anfitrion}</Text></View>
             </View>
             <View style={styles.divider} />
-            <View style={styles.seccion}><MaterialCommunityIcons name="map-marker" size={20} color="#205EA6" /><Text style={styles.seccionTexto}>{propiedad.ubicacion}</Text></View>
+            <View style={styles.seccion}><MaterialCommunityIcons name="map-marker" size={20} color={colors.buttonMain} /><Text style={styles.seccionTexto}>{propiedad.ubicacion}</Text></View>
             <View style={styles.divider} />
             <Text style={styles.descripcion}>{propiedad.descripcion}</Text>
             <View style={styles.divider} />
@@ -219,7 +223,7 @@ export default function PropertyDetailModal({
 
             {modoActual === 'buscando' && !yaEsMiVivienda && (
               <TouchableOpacity style={styles.botonSolicitarCita} onPress={() => setShowFormularioCita(true)}>
-                <MaterialCommunityIcons name="calendar-clock" size={20} color="#FFF" />
+                <MaterialCommunityIcons name="calendar-clock" size={20} color={colors.buttonText} />
                 <Text style={styles.textoBotonCita}>Solicitar visita</Text>
               </TouchableOpacity>
             )}
@@ -229,13 +233,14 @@ export default function PropertyDetailModal({
               <TextInput
                 style={[styles.inputComentario, !puedeOpinar && styles.inputDisabled]}
                 placeholder={puedeOpinar ? "Escribe tu comentario..." : "Renta esta propiedad para opinar"}
+                placeholderTextColor={colors.textMuted}
                 value={nuevoComentario}
                 onChangeText={setNuevoComentario}
                 multiline
                 editable={puedeOpinar}
               />
               <TouchableOpacity style={[styles.btnEnviar, !puedeOpinar && styles.btnDisabled]} onPress={agregarComentario} disabled={!puedeOpinar}>
-                <MaterialCommunityIcons name="send" size={20} color="#fff" />
+                <MaterialCommunityIcons name="send" size={20} color={colors.buttonText} />
               </TouchableOpacity>
             </View>
             {comentarios.map((c, i) => (
@@ -244,7 +249,7 @@ export default function PropertyDetailModal({
                 <View style={{ flex: 1 }}>
                   <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
                     <Text style={styles.comentarioAutor}>{c.autor}</Text>
-                    <Text style={{ fontSize: 11, color: "#aaa" }}>{c.fecha}</Text>
+                    <Text style={{ fontSize: 11, color: colors.textMuted }}>{c.fecha}</Text>
                   </View>
                   <Text style={styles.comentarioTexto}>{c.texto}</Text>
                 </View>
@@ -260,19 +265,19 @@ export default function PropertyDetailModal({
           </View>
           {modoActual === 'buscando' && !yaEsMiVivienda && (
             <TouchableOpacity style={styles.btnAgendarCita} onPress={() => setShowFormularioCita(true)}>
-              <MaterialCommunityIcons name="calendar-clock" size={18} color="#FFF" />
+              <MaterialCommunityIcons name="calendar-clock" size={18} color={colors.buttonText} />
               <Text style={styles.btnContactoTexto}>Agendar cita</Text>
             </TouchableOpacity>
           )}
           {modoActual === 'viviendo' && (
             <TouchableOpacity style={styles.btnContacto}>
-              <MaterialCommunityIcons name="phone" size={18} color="#FFF" />
+              <MaterialCommunityIcons name="phone" size={18} color={colors.buttonText} />
               <Text style={styles.btnContactoTexto}>Contactar anfitrión</Text>
             </TouchableOpacity>
           )}
           {yaEsMiVivienda && (
             <View style={styles.btnYaRentada}>
-              <MaterialCommunityIcons name="check-circle" size={18} color="#2B9348" />
+              <MaterialCommunityIcons name="check-circle" size={18} color={colors.success} />
               <Text style={styles.textoYaRentada}>Ya es tu vivienda actual</Text>
             </View>
           )}
@@ -285,12 +290,12 @@ export default function PropertyDetailModal({
               <Text style={styles.subtituloCita}>Propiedad: {propiedad.titulo}</Text>
 
               <TouchableOpacity style={styles.campoFecha} onPress={() => setShowDatePicker(true)}>
-                <MaterialCommunityIcons name="calendar" size={24} color="#205EA6" />
+                <MaterialCommunityIcons name="calendar" size={24} color={colors.buttonMain} />
                 <Text style={styles.textoFecha}>{fechaSeleccionada.toLocaleDateString()}</Text>
               </TouchableOpacity>
 
               <TouchableOpacity style={styles.campoFecha} onPress={() => setShowTimePicker(true)}>
-                <MaterialCommunityIcons name="clock-outline" size={24} color="#205EA6" />
+                <MaterialCommunityIcons name="clock-outline" size={24} color={colors.buttonMain} />
                 <Text style={styles.textoFecha}>{horaSeleccionada.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</Text>
               </TouchableOpacity>
 
@@ -328,68 +333,68 @@ export default function PropertyDetailModal({
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#fff" },
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
+  container: { flex: 1, backgroundColor: colors.background },
   scrollPrincipal: { flex: 1 },
   scrollContent: { paddingBottom: 20 },
   carrusel: { height: height * 0.38 },
   imagenPrincipal: { width, height: height * 0.38 },
-  btnCerrar: { position: "absolute", left: 16, backgroundColor: "#fff", borderRadius: 28, padding: 8, elevation: 6, zIndex: 10 },
-  btnFavorito: { position: "absolute", right: 16, backgroundColor: "#fff", borderRadius: 28, padding: 8, elevation: 6, zIndex: 10 },
-  miniaturas: { flexDirection: "row", gap: 8, padding: 12, backgroundColor: "#f5f5f5" },
+  btnCerrar: { position: "absolute", left: 16, backgroundColor: colors.cardBackground, borderRadius: 28, padding: 8, elevation: 6, zIndex: 10 },
+  btnFavorito: { position: "absolute", right: 16, backgroundColor: colors.cardBackground, borderRadius: 28, padding: 8, elevation: 6, zIndex: 10 },
+  miniaturas: { flexDirection: "row", gap: 8, padding: 12, backgroundColor: colors.backgroundSecondary },
   miniatura: { width: 70, height: 60, borderRadius: 10, opacity: 0.6 },
-  miniaturaVideo: { backgroundColor: "#1a1a2e", justifyContent: "center", alignItems: "center" },
-  miniaturaActiva: { opacity: 1, borderWidth: 3, borderColor: "#205EA6" },
+  miniaturaVideo: { backgroundColor: colors.navy, justifyContent: "center", alignItems: "center" },
+  miniaturaActiva: { opacity: 1, borderWidth: 3, borderColor: colors.buttonMain },
   info: { padding: 20 },
-  titulo: { fontSize: 24, fontWeight: "800", color: "#1a1a2e", marginBottom: 10 },
+  titulo: { fontSize: 24, fontWeight: "800", color: colors.textPrimary, marginBottom: 10 },
   calificacionContainer: { flexDirection: "row", justifyContent: "space-around", paddingVertical: 8 },
   calificacionItem: { alignItems: "center", gap: 6 },
-  calificacionNumero: { fontSize: 28, fontWeight: "800" },
+  calificacionNumero: { fontSize: 28, fontWeight: "800", color: colors.textPrimary },
   estrellas: { flexDirection: "row", gap: 8, marginVertical: 6 },
-  opinionBloqueada: { fontSize: 11, color: "#aaa", marginTop: 4 },
-  opinionesLabel: { fontSize: 14 },
-  divider: { height: 1, backgroundColor: "#eee", marginVertical: 16 },
+  opinionBloqueada: { fontSize: 11, color: colors.textMuted, marginTop: 4 },
+  opinionesLabel: { fontSize: 14, color: colors.textSecondary },
+  divider: { height: 1, backgroundColor: colors.border, marginVertical: 16 },
   anfitrionRow: { flexDirection: "row", alignItems: "center", gap: 14 },
   avatarImagen: { width: 54, height: 54, borderRadius: 27 },
-  anfitrionLabel: { fontSize: 12, color: "#888" },
-  anfitrionNombre: { fontSize: 18, fontWeight: "700" },
+  anfitrionLabel: { fontSize: 12, color: colors.textMuted },
+  anfitrionNombre: { fontSize: 18, fontWeight: "700", color: colors.textPrimary },
   seccion: { flexDirection: "row", gap: 10 },
-  seccionTexto: { flex: 1, fontSize: 14, color: "#444" },
-  descripcion: { fontSize: 14, color: "#555", lineHeight: 22 },
-  subtitulo: { fontSize: 18, fontWeight: "700", marginBottom: 12 },
+  seccionTexto: { flex: 1, fontSize: 14, color: colors.textSecondary },
+  descripcion: { fontSize: 14, color: colors.textSecondary, lineHeight: 22 },
+  subtitulo: { fontSize: 18, fontWeight: "700", marginBottom: 12, color: colors.textPrimary },
   tags: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
-  tag: { backgroundColor: "#EEF4FF", borderRadius: 24, paddingVertical: 8, paddingHorizontal: 16 },
-  tagTexto: { fontSize: 14, color: "#205EA6", fontWeight: "600" },
-  tagRegla: { backgroundColor: "#FFF0F0" },
-  tagTextoRegla: { color: "#b83e31" },
-  botonSolicitarCita: { backgroundColor: "#FF6B35", flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 8, paddingVertical: 12, borderRadius: 40, marginBottom: 20 },
-  textoBotonCita: { color: "#FFF", fontWeight: "bold", fontSize: 16 },
+  tag: { backgroundColor: colors.iconBackground, borderRadius: 24, paddingVertical: 8, paddingHorizontal: 16 },
+  tagTexto: { fontSize: 14, color: colors.buttonMain, fontWeight: "600" },
+  tagRegla: { backgroundColor: colors.errorBackground },
+  tagTextoRegla: { color: colors.error },
+  botonSolicitarCita: { backgroundColor: colors.buttonMain, flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 8, paddingVertical: 12, borderRadius: 40, marginBottom: 20 },
+  textoBotonCita: { color: colors.buttonText, fontWeight: "bold", fontSize: 16 },
   inputComentarioContainer: { flexDirection: "row", alignItems: "flex-start", gap: 12, marginBottom: 20 },
-  inputComentario: { flex: 1, backgroundColor: "#f5f5f5", borderRadius: 16, padding: 14, fontSize: 14 },
-  inputDisabled: { backgroundColor: "#f0f0f0", color: "#aaa" },
-  btnEnviar: { backgroundColor: "#205EA6", borderRadius: 30, padding: 16 },
-  btnDisabled: { backgroundColor: "#ccc" },
+  inputComentario: { flex: 1, backgroundColor: colors.inputBackground, borderRadius: 16, padding: 14, fontSize: 14, color: colors.textPrimary },
+  inputDisabled: { backgroundColor: colors.disabled, color: colors.disabledText },
+  btnEnviar: { backgroundColor: colors.buttonMain, borderRadius: 30, padding: 16 },
+  btnDisabled: { backgroundColor: colors.disabled },
   comentario: { flexDirection: "row", gap: 12, marginBottom: 20 },
   comentarioAvatar: { width: 40, height: 40, borderRadius: 20 },
-  comentarioAutor: { fontSize: 16, fontWeight: "700" },
-  comentarioTexto: { fontSize: 14, color: "#666", marginTop: 2 },
-  footer: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", padding: 20, borderTopWidth: 1, borderTopColor: "#eee", backgroundColor: "#fff" },
-  footerPrecio: { fontSize: 22, fontWeight: "800" },
-  footerMes: { fontSize: 12, color: "#888" },
-  btnContacto: { flexDirection: "row", backgroundColor: "#205EA6", borderRadius: 30, paddingVertical: 14, paddingHorizontal: 28, alignItems: "center", gap: 10 },
-  btnAgendarCita: { flexDirection: "row", backgroundColor: "#FF6B35", borderRadius: 30, paddingVertical: 14, paddingHorizontal: 28, alignItems: "center", gap: 10 },
-  btnYaRentada: { flexDirection: "row", backgroundColor: "#E9ECEF", borderRadius: 30, paddingVertical: 14, paddingHorizontal: 28, alignItems: "center", gap: 10 },
-  textoYaRentada: { color: "#2B9348", fontWeight: "bold" },
-  btnContactoTexto: { color: "#fff", fontWeight: "bold", fontSize: 16 },
-  modalFondo: { flex: 1, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "center", alignItems: "center" },
-  modalCita: { backgroundColor: "#fff", borderRadius: 28, padding: 20, width: width * 0.8, alignItems: "center" },
-  tituloCita: { fontSize: 20, fontWeight: "bold", marginBottom: 8 },
-  subtituloCita: { fontSize: 14, color: "#666", marginBottom: 20, textAlign: "center" },
-  campoFecha: { flexDirection: "row", alignItems: "center", gap: 12, padding: 12, backgroundColor: "#f0f0f0", borderRadius: 12, width: "100%", marginBottom: 12 },
-  textoFecha: { fontSize: 16, color: "#1a1a2e" },
+  comentarioAutor: { fontSize: 16, fontWeight: "700", color: colors.textPrimary },
+  comentarioTexto: { fontSize: 14, color: colors.textSecondary, marginTop: 2 },
+  footer: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", padding: 20, borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.cardBackground },
+  footerPrecio: { fontSize: 22, fontWeight: "800", color: colors.textPrimary },
+  footerMes: { fontSize: 12, color: colors.textSecondary },
+  btnContacto: { flexDirection: "row", backgroundColor: colors.buttonMain, borderRadius: 30, paddingVertical: 14, paddingHorizontal: 28, alignItems: "center", gap: 10 },
+  btnAgendarCita: { flexDirection: "row", backgroundColor: colors.buttonMain, borderRadius: 30, paddingVertical: 14, paddingHorizontal: 28, alignItems: "center", gap: 10 },
+  btnYaRentada: { flexDirection: "row", backgroundColor: colors.backgroundSecondary, borderRadius: 30, paddingVertical: 14, paddingHorizontal: 28, alignItems: "center", gap: 10 },
+  textoYaRentada: { color: colors.success, fontWeight: "bold" },
+  btnContactoTexto: { color: colors.buttonText, fontWeight: "bold", fontSize: 16 },
+  modalFondo: { flex: 1, backgroundColor: colors.overlay, justifyContent: "center", alignItems: "center" },
+  modalCita: { backgroundColor: colors.cardElevated, borderRadius: 28, padding: 20, width: width * 0.8, alignItems: "center" },
+  tituloCita: { fontSize: 20, fontWeight: "bold", marginBottom: 8, color: colors.textPrimary },
+  subtituloCita: { fontSize: 14, color: colors.textSecondary, marginBottom: 20, textAlign: "center" },
+  campoFecha: { flexDirection: "row", alignItems: "center", gap: 12, padding: 12, backgroundColor: colors.inputBackground, borderRadius: 12, width: "100%", marginBottom: 12 },
+  textoFecha: { fontSize: 16, color: colors.textPrimary },
   botonesCita: { flexDirection: "row", gap: 12, marginTop: 20, width: "100%" },
-  botonCancelarCita: { flex: 1, backgroundColor: "#E9ECEF", paddingVertical: 12, borderRadius: 40, alignItems: "center" },
-  textoBotonCancelar: { color: "#6C757D", fontWeight: "bold" },
-  botonEnviarCita: { flex: 1, backgroundColor: "#205EA6", paddingVertical: 12, borderRadius: 40, alignItems: "center" },
-  textoBotonEnviar: { color: "#FFF", fontWeight: "bold" },
+  botonCancelarCita: { flex: 1, backgroundColor: colors.backgroundSecondary, paddingVertical: 12, borderRadius: 40, alignItems: "center" },
+  textoBotonCancelar: { color: colors.textSecondary, fontWeight: "bold" },
+  botonEnviarCita: { flex: 1, backgroundColor: colors.buttonMain, paddingVertical: 12, borderRadius: 40, alignItems: "center" },
+  textoBotonEnviar: { color: colors.buttonText, fontWeight: "bold" },
 });

@@ -9,8 +9,14 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useTheme } from '../context/ThemeContext';
 import { useMotionConfig } from '../hooks/useMotionConfig';
+import { Toggle } from '../ui/Toggle';
 
-export default function ThemeToggleButton({ style }: { style?: any }) {
+interface ThemeToggleButtonProps {
+    style?: any;
+    variant?: 'icon' | 'switch';
+}
+
+export default function ThemeToggleButton({ style, variant = 'icon' }: ThemeToggleButtonProps) {
     const { isDark, toggleTheme, colors } = useTheme();
     const { reduceMotion, springBouncy, springSnappy } = useMotionConfig();
     const [isFocused, setIsFocused] = useState(false);
@@ -38,6 +44,17 @@ export default function ThemeToggleButton({ style }: { style?: any }) {
         ],
     }));
 
+    if (variant === 'switch') {
+        return (
+            <Toggle
+                checked={isDark}
+                onChange={toggleTheme}
+                label={isDark ? 'Modo oscuro' : 'Modo claro'}
+                style={style}
+            />
+        );
+    }
+
     return (
         <Pressable
             accessible={true}
@@ -63,6 +80,7 @@ export default function ThemeToggleButton({ style }: { style?: any }) {
                     backgroundColor: colors.cardBackground,
                     borderColor: isFocused ? colors.accent : colors.border,
                     borderWidth: isFocused ? 2 : 1,
+                    shadowColor: colors.shadow,
                 },
                 isFocused && Platform.OS === 'web'
                     ? ({ outlineColor: colors.accent, outlineStyle: 'solid', outlineWidth: 2 } as any)
@@ -74,7 +92,7 @@ export default function ThemeToggleButton({ style }: { style?: any }) {
                 <Ionicons
                     name={isDark ? 'sunny' : 'moon'}
                     size={24}
-                    color={isDark ? '#F1C40F' : '#2C3E50'}
+                    color={isDark ? colors.warning : colors.textPrimary}
                 />
             </Animated.View>
         </Pressable>
@@ -89,7 +107,6 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
         alignItems: 'center',
         borderWidth: 1,
-        shadowColor: '#000',
         shadowOffset: { width: 0, height: 2 },
         shadowOpacity: 0.1,
         shadowRadius: 4,

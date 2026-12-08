@@ -1,3 +1,4 @@
+import { palette } from '../theme/palette';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import Mapbox from "@rnmapbox/maps";
 import * as Location from "expo-location";
@@ -285,13 +286,13 @@ export default function MapScreen() {
       >
         <View style={styles.headerTopRow}>
           <View style={styles.brandRow}>
-            <View style={[styles.brandBadge, { backgroundColor: isDark ? colors.backgroundSecondary : "#DCEEFF" }]}>
+            <View style={[styles.brandBadge, { backgroundColor: isDark ? colors.backgroundSecondary : palette.brandBeige }]}>
               <MaterialCommunityIcons name="bus-marker" size={22} color={colors.buttonMain} />
             </View>
             <View>
               <Text style={[styles.headerTitulo, { color: colors.textPrimary }]}>Rutas de Transporte</Text>
               <View style={styles.subtitleRow}>
-                <MaterialCommunityIcons name="school-outline" size={13} color="#3498DB" />
+                <MaterialCommunityIcons name="school-outline" size={13} color={palette.brandOrange} />
                 <Text style={[styles.headerSubtitulo, { color: colors.textSecondary }]}>
                   {schoolDistanceLabel}
                 </Text>
@@ -303,8 +304,8 @@ export default function MapScreen() {
             style={[
               styles.routesStatusPill,
               {
-                backgroundColor: activeRoutes.length > 0 ? colors.buttonMain : (isDark ? colors.backgroundSecondary : "#F0F7FF"),
-                borderColor: activeRoutes.length > 0 ? colors.buttonMain : (isDark ? colors.border : "#D6E8FF"),
+                backgroundColor: activeRoutes.length > 0 ? colors.buttonMain : (isDark ? colors.backgroundSecondary : palette.infoSoft),
+                borderColor: activeRoutes.length > 0 ? colors.buttonMain : (isDark ? colors.border : palette.blueSoft),
               },
             ]}
             onPress={() => setShowRoutes(!showRoutes)}
@@ -313,12 +314,12 @@ export default function MapScreen() {
             <Ionicons
               name={activeRoutes.length > 0 ? "navigate-circle" : "bus-outline"}
               size={16}
-              color={activeRoutes.length > 0 ? "#FFFFFF" : colors.buttonMain}
+              color={activeRoutes.length > 0 ? palette.white : colors.buttonMain}
             />
             <Text
               style={[
                 styles.routesStatusText,
-                { color: activeRoutes.length > 0 ? "#FFFFFF" : colors.buttonMain },
+                { color: activeRoutes.length > 0 ? palette.white : colors.buttonMain },
               ]}
             >
               {routesStatusLabel}
@@ -343,7 +344,7 @@ export default function MapScreen() {
           >
             <View style={[styles.userMarker, { backgroundColor: colors.buttonMain }]}>
               <View style={[styles.userMarkerPulse, { backgroundColor: colors.buttonMain }]} />
-              <Ionicons name="person" size={24} color="#FFFFFF" />
+              <Ionicons name="person" size={24} color={palette.white} />
             </View>
           </Mapbox.PointAnnotation>
         )}
@@ -353,7 +354,7 @@ export default function MapScreen() {
           coordinate={[TEC_ITM.longitude, TEC_ITM.latitude]}
         >
           <View style={styles.schoolMarker}>
-            <Ionicons name="school" size={26} color="#FFFFFF" />
+            <Ionicons name="school" size={26} color={palette.white} />
           </View>
         </Mapbox.PointAnnotation>
 
@@ -402,16 +403,16 @@ export default function MapScreen() {
           onPress={() => setShowRoutes(!showRoutes)}
           activeOpacity={0.9}
         >
-          <Ionicons name="bus-outline" size={20} color="#FFFFFF" />
+          <Ionicons name="bus-outline" size={20} color={palette.white} />
           <Text style={styles.mainButtonText}>Explorar Rutas</Text>
         </TouchableOpacity>
       )}
 
       {/* Mensaje de proximidad a la escuela */}
       {getProximityMessage() && (
-        <View style={[styles.proximityMessage, { backgroundColor: isDark ? colors.cardBackground : "#0F2C4F", borderColor: colors.buttonMain }]}>
-          <Ionicons name="information-circle" size={18} color={isDark ? colors.textPrimary : "#FFFFFF"} />
-          <Text style={[styles.proximityMessageText, { color: isDark ? colors.textPrimary : "#DCEEFF" }]}>{getProximityMessage()}</Text>
+        <View style={[styles.proximityMessage, { backgroundColor: isDark ? colors.cardBackground : palette.brandNavy, borderColor: colors.buttonMain }]}>
+          <Ionicons name="information-circle" size={18} color={isDark ? colors.textPrimary : palette.white} />
+          <Text style={[styles.proximityMessageText, { color: isDark ? colors.textPrimary : palette.brandBeige }]}>{getProximityMessage()}</Text>
         </View>
       )}
 
@@ -423,11 +424,11 @@ export default function MapScreen() {
             </View>
             <View style={styles.headerRight}>
               {activeRoutes.length > 0 && (
-                <TouchableOpacity style={[styles.iconBtn, { backgroundColor: isDark ? colors.backgroundSecondary : "#DCEEFF" }]} onPress={handleClearAllRoutes}>
-                  <Ionicons name="trash-outline" size={18} color="#DC2F02" />
+                <TouchableOpacity style={[styles.iconBtn, { backgroundColor: isDark ? colors.backgroundSecondary : palette.brandBeige }]} onPress={handleClearAllRoutes}>
+                  <Ionicons name="trash-outline" size={18} color={palette.errorStrong} />
                 </TouchableOpacity>
               )}
-              <TouchableOpacity style={[styles.iconBtn, { backgroundColor: isDark ? colors.backgroundSecondary : "#DCEEFF" }]} onPress={() => setShowRoutes(false)}>
+              <TouchableOpacity style={[styles.iconBtn, { backgroundColor: isDark ? colors.backgroundSecondary : palette.brandBeige }]} onPress={() => setShowRoutes(false)}>
                 <Ionicons name="close" size={22} color={colors.textSecondary} />
               </TouchableOpacity>
             </View>
@@ -435,7 +436,7 @@ export default function MapScreen() {
 
           {recommendedRoute && !activeRoutes.some(r => r.id === recommendedRoute.id) && (
             <TouchableOpacity
-              style={[styles.recommendCard, { backgroundColor: isDark ? colors.backgroundSecondary : "#F0F7FF", borderColor: colors.border }]}
+              style={[styles.recommendCard, { backgroundColor: isDark ? colors.backgroundSecondary : palette.infoSoft, borderColor: colors.border }]}
               onPress={() => handleRoutePress(recommendedRoute)}
             >
               <View style={[styles.recommendColor, { backgroundColor: recommendedRoute.color }]} />
@@ -445,7 +446,7 @@ export default function MapScreen() {
               {isLoadingRoute === recommendedRoute.id ? (
                 <ActivityIndicator size="small" color={colors.buttonMain} />
               ) : (
-                <Ionicons name="star" size={18} color="#FFB800" />
+                <Ionicons name="star" size={18} color={palette.gold} />
               )}
             </TouchableOpacity>
           )}
@@ -474,7 +475,7 @@ export default function MapScreen() {
                   </View>
                   {isLoadingRoute === item.id ? (
                     <ActivityIndicator size="small" color={colors.buttonMain} />
-                  ) : isActive && <Ionicons name="checkmark" size={18} color="#2B9348" />}
+                  ) : isActive && <Ionicons name="checkmark" size={18} color={palette.success} />}
                 </TouchableOpacity>
               );
             }}
@@ -493,7 +494,7 @@ const styles = StyleSheet.create({
     borderBottomLeftRadius: 24,
     borderBottomRightRadius: 24,
     borderBottomWidth: 1,
-    shadowColor: "#0F2C4F",
+    shadowColor: palette.brandNavy,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.08,
     shadowRadius: 10,
@@ -542,15 +543,15 @@ const styles = StyleSheet.create({
   loadingContainer: { flex: 1, justifyContent: "center", alignItems: "center" },
   loadingText: { marginTop: 16, fontSize: 18, fontWeight: "600" },
   controlButtons: { position: "absolute", right: 16, top: height * 0.3, gap: 12 },
-  controlBtn: { width: 52, height: 52, borderRadius: 26, justifyContent: "center", alignItems: "center", shadowColor: "#000", shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.15, shadowRadius: 6, elevation: 5 },
-  mainButton: { position: "absolute", bottom: BOTTOM_SPACING + 10, alignSelf: "center", flexDirection: "row", paddingVertical: 14, paddingHorizontal: 28, borderRadius: 40, alignItems: "center", gap: 10, shadowColor: "#000", shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 6 },
-  mainButtonText: { color: "#FFFFFF", fontSize: 16, fontWeight: "600" },
-  proximityMessage: { position: "absolute", bottom: BOTTOM_SPACING + 80, alignSelf: "center", flexDirection: "row", paddingVertical: 10, paddingHorizontal: 18, borderRadius: 30, alignItems: "center", gap: 8, shadowColor: "#000", shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.2, shadowRadius: 4, elevation: 5, borderWidth: 1 },
+  controlBtn: { width: 52, height: 52, borderRadius: 26, justifyContent: "center", alignItems: "center", shadowColor: palette.black, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.15, shadowRadius: 6, elevation: 5 },
+  mainButton: { position: "absolute", bottom: BOTTOM_SPACING + 10, alignSelf: "center", flexDirection: "row", paddingVertical: 14, paddingHorizontal: 28, borderRadius: 40, alignItems: "center", gap: 10, shadowColor: palette.black, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 6 },
+  mainButtonText: { color: palette.white, fontSize: 16, fontWeight: "600" },
+  proximityMessage: { position: "absolute", bottom: BOTTOM_SPACING + 80, alignSelf: "center", flexDirection: "row", paddingVertical: 10, paddingHorizontal: 18, borderRadius: 30, alignItems: "center", gap: 8, shadowColor: palette.black, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.2, shadowRadius: 4, elevation: 5, borderWidth: 1 },
   proximityMessageText: { fontSize: 13, fontWeight: "500" },
-  userMarker: { width: 40, height: 40, borderRadius: 20, borderWidth: 3, borderColor: "#FFFFFF", justifyContent: "center", alignItems: "center", shadowColor: "#000", shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.3, shadowRadius: 4, elevation: 6 },
+  userMarker: { width: 40, height: 40, borderRadius: 20, borderWidth: 3, borderColor: palette.white, justifyContent: "center", alignItems: "center", shadowColor: palette.black, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.3, shadowRadius: 4, elevation: 6 },
   userMarkerPulse: { position: "absolute", width: 64, height: 64, borderRadius: 32, opacity: 0.3 },
-  schoolMarker: { width: 44, height: 44, borderRadius: 22, backgroundColor: "#2B9348", borderWidth: 3, borderColor: "#FFFFFF", justifyContent: "center", alignItems: "center", shadowColor: "#000", shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.4, shadowRadius: 6, elevation: 6 }, 
-  panel: { position: "absolute", bottom: 0, left: 0, right: 0, height: height * 0.5, borderTopLeftRadius: 28, borderTopRightRadius: 28, shadowColor: "#000", shadowOffset: { width: 0, height: -6 }, shadowOpacity: 0.12, shadowRadius: 16, elevation: 20 },
+  schoolMarker: { width: 44, height: 44, borderRadius: 22, backgroundColor: palette.success, borderWidth: 3, borderColor: palette.white, justifyContent: "center", alignItems: "center", shadowColor: palette.black, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.4, shadowRadius: 6, elevation: 6 }, 
+  panel: { position: "absolute", bottom: 0, left: 0, right: 0, height: height * 0.5, borderTopLeftRadius: 28, borderTopRightRadius: 28, shadowColor: palette.black, shadowOffset: { width: 0, height: -6 }, shadowOpacity: 0.12, shadowRadius: 16, elevation: 20 },
   panelHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 20, paddingVertical: 18, borderBottomWidth: 1 },
   headerLeft: { flexDirection: "row", alignItems: "center", gap: 12 },
   headerRight: { flexDirection: "row", alignItems: "center", gap: 12 },

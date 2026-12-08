@@ -1,3 +1,4 @@
+import { palette } from '../theme/palette';
 import React, { useState, useMemo } from 'react';
 import * as ImagePicker from 'expo-image-picker';
 import {
@@ -276,9 +277,9 @@ export default function EditProfileScreen({ navigation, route }: any) {
             <Ionicons
                 name={passed ? "checkmark-circle" : "ellipse-outline"}
                 size={15}
-                color={passed ? "#27AE60" : colors.textSecondary}
+                color={passed ? palette.success : colors.textSecondary}
             />
-            <Text style={[styles.checkItemText, { color: passed ? "#27AE60" : colors.textSecondary }]}>
+            <Text style={[styles.checkItemText, { color: passed ? palette.success : colors.textSecondary }]}>
                 {label}
             </Text>
         </View>
@@ -298,11 +299,11 @@ export default function EditProfileScreen({ navigation, route }: any) {
                             <View style={styles.pictureContainer}>
                                 <Image style={[styles.profile_picture, { borderColor: colors.border, backgroundColor: colors.cardBackground }]} source={{uri: picture}} />
                                 <View style={styles.cameraOverlay}>
-                                    <MaterialCommunityIcons name='camera' size={32} color='#FFF' />
+                                    <MaterialCommunityIcons name='camera' size={32} color={palette.white} />
                                 </View>
                             </View>
                         ) : (
-                            <View style={[styles.profile_placeholder, { backgroundColor: isDark ? colors.cardBackground : '#EBF5FB', borderColor: colors.accent }]}>
+                            <View style={[styles.profile_placeholder, { backgroundColor: isDark ? colors.cardBackground : palette.infoSoft, borderColor: colors.accent }]}>
                                 <MaterialCommunityIcons name='camera-plus' size={40} color={colors.accent} />
                                 <Text style={[styles.addPhotoText, { color: colors.accent }]}>Subir foto</Text>
                             </View>
@@ -394,7 +395,7 @@ export default function EditProfileScreen({ navigation, route }: any) {
                     <View style={styles.fieldWrapper}>
                         <View style={[
                             styles.inputContainer,
-                            { backgroundColor: isDark ? colors.backgroundSecondary : '#F2F2F2', borderColor: colors.border }
+                            { backgroundColor: isDark ? colors.backgroundSecondary : palette.gray100, borderColor: colors.border }
                         ]}>
                             <TextInput
                                 style={[styles.inputField, { color: colors.textSecondary }]}
@@ -470,7 +471,7 @@ export default function EditProfileScreen({ navigation, route }: any) {
                                 style={[
                                     styles.genderCard,
                                     { backgroundColor: colors.cardBackground, borderColor: fieldErrors.gender ? colors.error : colors.border },
-                                    gender === 'man' && [styles.genderCardActive, { borderColor: colors.accent, backgroundColor: isDark ? colors.backgroundSecondary : '#EBF5FB' }]
+                                    gender === 'man' && [styles.genderCardActive, { borderColor: colors.accent, backgroundColor: isDark ? colors.backgroundSecondary : palette.infoSoft }]
                                 ]}
                                 onPress={() => {
                                     setGender('man');
@@ -484,7 +485,7 @@ export default function EditProfileScreen({ navigation, route }: any) {
                                 style={[
                                     styles.genderCard,
                                     { backgroundColor: colors.cardBackground, borderColor: fieldErrors.gender ? colors.error : colors.border },
-                                    gender === 'woman' && [styles.genderCardActive, { borderColor: colors.accent, backgroundColor: isDark ? colors.backgroundSecondary : '#EBF5FB' }]
+                                    gender === 'woman' && [styles.genderCardActive, { borderColor: colors.accent, backgroundColor: isDark ? colors.backgroundSecondary : palette.infoSoft }]
                                 ]}
                                 onPress={() => {
                                     setGender('woman');
@@ -498,7 +499,7 @@ export default function EditProfileScreen({ navigation, route }: any) {
                                 style={[
                                     styles.genderCard,
                                     { backgroundColor: colors.cardBackground, borderColor: fieldErrors.gender ? colors.error : colors.border },
-                                    gender === 'non-binary' && [styles.genderCardActive, { borderColor: colors.accent, backgroundColor: isDark ? colors.backgroundSecondary : '#EBF5FB' }]
+                                    gender === 'non-binary' && [styles.genderCardActive, { borderColor: colors.accent, backgroundColor: isDark ? colors.backgroundSecondary : palette.infoSoft }]
                                 ]}
                                 onPress={() => {
                                     setGender('non-binary');
@@ -516,13 +517,13 @@ export default function EditProfileScreen({ navigation, route }: any) {
                     {userToEdit?.rol === 'ARRENDADOR' && (
                         <View style={[styles.mpSection, { backgroundColor: colors.cardBackground, borderColor: colors.border }]}>
                             <View style={styles.mpHeader}>
-                                <MaterialCommunityIcons name="credit-card-check-outline" size={24} color={mpLinked ? '#27AE60' : colors.textSecondary} />
+                                <MaterialCommunityIcons name="credit-card-check-outline" size={24} color={mpLinked ? palette.success : colors.textSecondary} />
                                 <Text style={[styles.mpTitle, { color: colors.textPrimary }]}>Mercado Pago</Text>
                             </View>
                             {mpLinked ? (
                                 <View style={styles.mpLinkedContainer}>
-                                    <View style={[styles.mpStatusBadge, { backgroundColor: '#E8F5E9' }]}>
-                                        <MaterialCommunityIcons name="check-circle" size={16} color="#27AE60" />
+                                    <View style={[styles.mpStatusBadge, { backgroundColor: palette.successSoft }]}>
+                                        <MaterialCommunityIcons name="check-circle" size={16} color={palette.success} />
                                         <Text style={styles.mpStatusText}>Cuenta vinculada</Text>
                                     </View>
                                     <Text style={[styles.mpDescription, { color: colors.textSecondary }]}>Tu cuenta de Mercado Pago está conectada. Los pagos de renta llegarán directamente a tu saldo.</Text>
@@ -536,10 +537,10 @@ export default function EditProfileScreen({ navigation, route }: any) {
                                         disabled={linkingMP}
                                     >
                                         {linkingMP ? (
-                                            <ActivityIndicator color="#fff" />
+                                            <ActivityIndicator color={palette.white} />
                                         ) : (
                                             <>
-                                                <MaterialCommunityIcons name="link-variant" size={20} color="#fff" />
+                                                <MaterialCommunityIcons name="link-variant" size={20} color={palette.white} />
                                                 <Text style={styles.mpLinkButtonText}>Vincular Mercado Pago</Text>
                                             </>
                                         )}
@@ -566,11 +567,11 @@ export default function EditProfileScreen({ navigation, route }: any) {
             <Modal transparent visible={modalVisible} animationType="fade">
                 <View style={styles.modalOverlay}>
                     <View style={[styles.modalContent, { backgroundColor: colors.cardBackground, borderColor: colors.border }]}>
-                        <View style={[styles.modalIconContainer, { backgroundColor: modalConfig.isEmailChange ? '#FFF3E0' : '#E8F5E9' }]}>
+                        <View style={[styles.modalIconContainer, { backgroundColor: modalConfig.isEmailChange ? palette.warningSoft : palette.successSoft }]}>
                             <Ionicons 
                                 name={modalConfig.isEmailChange ? 'mail-unread' : 'checkmark-circle'} 
                                 size={44} 
-                                color={modalConfig.isEmailChange ? '#F39C12' : '#2ecc71'} 
+                                color={modalConfig.isEmailChange ? palette.warningStrong : palette.successBright} 
                             />
                         </View>
                         <Text style={[styles.modalTitle, { color: colors.textPrimary }]}>{modalConfig.title}</Text>
@@ -586,41 +587,41 @@ export default function EditProfileScreen({ navigation, route }: any) {
 }
 
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#F5F7FA' },
-    scrollContent: { padding: 24, paddingBottom: 60, flexGrow: 1, justifyContent: 'center', backgroundColor: "#DCEEFF" },
+    container: { flex: 1, backgroundColor: palette.gray100 },
+    scrollContent: { padding: 24, paddingBottom: 60, flexGrow: 1, justifyContent: 'center', backgroundColor: palette.brandBeige },
     title_container: { marginTop: 20, alignItems: "center" },
-    title: { fontSize: 32, fontWeight: 'bold', color: "#0F2C4F", padding: 0 },
-    subtitle: { fontSize: 16, color: '#7F8C8D', marginTop: 5, padding: 5 },
+    title: { fontSize: 32, fontWeight: 'bold', color: palette.brandNavy, padding: 0 },
+    subtitle: { fontSize: 16, color: palette.gray500, marginTop: 5, padding: 5 },
     headerContainer: { marginTop: 30, marginBottom: 24, alignItems: "center" },
     profile_placeholder: {
-        height: 140, width: 140, borderRadius: 100, backgroundColor: '#EBF5FB',
-        borderColor: '#3498DB', borderWidth: 2, borderStyle: 'dashed',
+        height: 140, width: 140, borderRadius: 100, backgroundColor: palette.infoSoft,
+        borderColor: palette.brandOrange, borderWidth: 2, borderStyle: 'dashed',
         justifyContent: 'center', alignItems: 'center',
     },
     profile_picture: {
-        backgroundColor: "#FFFFFF", height: 140, width: 140, borderRadius: 100,
-        borderColor: "#DBDBDB", borderWidth: 2, padding: 5
+        backgroundColor: palette.white, height: 140, width: 140, borderRadius: 100,
+        borderColor: palette.gray300, borderWidth: 2, padding: 5
     },
     pictureContainer: { position: 'relative', height: 140, width: 140, borderRadius: 100, overflow: 'hidden' },
     cameraOverlay: { 
         position: 'absolute', bottom: 0, left: 0, right: 0, 
-        backgroundColor: 'rgba(0,0,0,0.5)', height: 40, 
+        backgroundColor: palette.overlay, height: 40, 
         justifyContent: 'center', alignItems: 'center' 
     },
-    addPhotoText: { color: '#3498DB', fontSize: 14, fontWeight: 'bold', marginTop: 5 },
+    addPhotoText: { color: palette.brandOrange, fontSize: 14, fontWeight: 'bold', marginTop: 5 },
     errorContainer: {
-        flexDirection: 'row', alignItems: 'center', backgroundColor: '#FDEDEC',
-        padding: 16, borderRadius: 12, marginBottom: 20, borderWidth: 1, borderColor: '#FADBD8',
+        flexDirection: 'row', alignItems: 'center', backgroundColor: palette.errorSoft,
+        padding: 16, borderRadius: 12, marginBottom: 20, borderWidth: 1, borderColor: palette.errorSoftStrong,
     },
-    errorTextUI: { color: '#E74C3C', marginLeft: 8, fontSize: 15, flex: 1 },
+    errorTextUI: { color: palette.error, marginLeft: 8, fontSize: 15, flex: 1 },
     formContainer: { marginBottom: 20 },
     fieldWrapper: { marginBottom: 16 },
     inputContainer: {
-        flexDirection: 'row', alignItems: 'center', backgroundColor: '#FFFFFF',
-        borderRadius: 12, borderWidth: 1, borderColor: '#DBDBDB',
+        flexDirection: 'row', alignItems: 'center', backgroundColor: palette.white,
+        borderRadius: 12, borderWidth: 1, borderColor: palette.gray300,
     },
     inputField: {
-        flex: 1, padding: 16, fontSize: 16, color: "#0F2C4F"
+        flex: 1, padding: 16, fontSize: 16, color: palette.brandNavy
     },
     eyeIconContainer: {
         paddingHorizontal: 16, paddingVertical: 14, justifyContent: 'center',
@@ -644,27 +645,27 @@ const styles = StyleSheet.create({
         fontSize: 12, marginLeft: 6,
     },
     roleLabel: {
-        fontSize: 16, fontWeight: 'bold', color: "#0F2C4F", marginTop: 6,
+        fontSize: 16, fontWeight: 'bold', color: palette.brandNavy, marginTop: 6,
         marginBottom: 12, textAlign: 'center',
     },
     roleContainer: { flexDirection: 'row', justifyContent: 'space-between' },
     genderCard: {
-        flex: 1, backgroundColor: '#FFFFFF', padding: 20, borderRadius: 12,
-        borderWidth: 2, borderColor: '#DBDBDB', alignItems: 'center', marginHorizontal: 5,
+        flex: 1, backgroundColor: palette.white, padding: 20, borderRadius: 12,
+        borderWidth: 2, borderColor: palette.gray300, alignItems: 'center', marginHorizontal: 5,
     },
-    genderCardActive: { borderColor: '#3498DB', backgroundColor: '#EBF5FB' },
-    roleText: { marginTop: 8, fontSize: 14, color: '#7F8C8D', fontWeight: '600', textAlign: 'center' },
-    roleTextActive: { color: '#3498DB' },
-    registerButton: { backgroundColor: '#205EA6', padding: 16, borderRadius: 12, alignItems: 'center', marginTop: 8 },
+    genderCardActive: { borderColor: palette.brandOrange, backgroundColor: palette.infoSoft },
+    roleText: { marginTop: 8, fontSize: 14, color: palette.gray500, fontWeight: '600', textAlign: 'center' },
+    roleTextActive: { color: palette.brandOrange },
+    registerButton: { backgroundColor: palette.brandOrange, padding: 16, borderRadius: 12, alignItems: 'center', marginTop: 8 },
     registerButtonDisabled: { opacity: 0.7 },
-    registerButtonText: { color: '#FFFFFF', fontSize: 18, fontWeight: 'bold' },
-    modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center' },
-    modalContent: { width: '85%', padding: 25, borderRadius: 20, alignItems: 'center', borderWidth: 1, elevation: 10, shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 5 },
+    registerButtonText: { color: palette.white, fontSize: 18, fontWeight: 'bold' },
+    modalOverlay: { flex: 1, backgroundColor: palette.overlay, justifyContent: 'center', alignItems: 'center' },
+    modalContent: { width: '85%', padding: 25, borderRadius: 20, alignItems: 'center', borderWidth: 1, elevation: 10, shadowColor: palette.black, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 5 },
     modalIconContainer: { width: 80, height: 80, borderRadius: 40, justifyContent: 'center', alignItems: 'center', marginBottom: 20 },
     modalTitle: { fontSize: 22, fontWeight: 'bold', marginBottom: 10, textAlign: 'center' },
     modalMessage: { fontSize: 15, textAlign: 'center', marginBottom: 25, lineHeight: 22 },
     modalButton: { width: '100%', paddingVertical: 14, borderRadius: 12, alignItems: 'center' },
-    modalButtonText: { color: '#FFFFFF', fontSize: 16, fontWeight: 'bold' },
+    modalButtonText: { color: palette.white, fontSize: 16, fontWeight: 'bold' },
     mpSection: {
         borderWidth: 1, borderRadius: 12, padding: 16, marginBottom: 24,
     },
@@ -680,16 +681,16 @@ const styles = StyleSheet.create({
         paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12, marginBottom: 8,
     },
     mpStatusText: {
-        fontSize: 13, fontWeight: '600', color: '#27AE60', marginLeft: 6,
+        fontSize: 13, fontWeight: '600', color: palette.success, marginLeft: 6,
     },
     mpDescription: {
         fontSize: 14, lineHeight: 20, marginBottom: 12,
     },
     mpLinkButton: {
-        backgroundColor: '#009EE3', flexDirection: 'row', alignItems: 'center',
+        backgroundColor: palette.mercadoPago, flexDirection: 'row', alignItems: 'center',
         justifyContent: 'center', padding: 14, borderRadius: 12,
     },
     mpLinkButtonText: {
-        color: '#fff', fontWeight: 'bold', fontSize: 16, marginLeft: 8,
+        color: palette.white, fontWeight: 'bold', fontSize: 16, marginLeft: 8,
     },
 });

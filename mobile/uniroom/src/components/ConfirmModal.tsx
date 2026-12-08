@@ -11,6 +11,8 @@ import Animated, {
 import { useTheme } from '../context/ThemeContext';
 import { useMotionConfig } from '../hooks/useMotionConfig';
 import { AnimatedPressable } from './motion/AnimatedPressable';
+import { Button } from '../ui/Button';
+import { fonts, radius } from '../ui/tokens';
 
 interface ConfirmModalProps {
     visible: boolean;
@@ -36,7 +38,7 @@ export const ConfirmModal = ({
     title,
     description,
     icon,
-    iconColor = '#ffffff',
+    iconColor,
     iconBackgroundColor,
     primaryButtonText,
     primaryButtonColor,
@@ -51,6 +53,7 @@ export const ConfirmModal = ({
 
     const mainColor = primaryButtonColor || colors.buttonMain;
     const bgIconColor = iconBackgroundColor || mainColor;
+    const resolvedIconColor = iconColor || colors.buttonText;
 
     const overlayOpacity = useSharedValue(0);
     const cardScale = useSharedValue(reduceMotion ? 1 : 0.92);
@@ -103,14 +106,14 @@ export const ConfirmModal = ({
             onRequestClose={onSecondaryPress}
         >
             <Animated.View
-                style={[styles.modalOverlay, overlayAnimatedStyle]}
+                style={[styles.modalOverlay, { backgroundColor: colors.overlay }, overlayAnimatedStyle]}
                 accessibilityViewIsModal={true}
                 accessibilityLiveRegion="polite"
             >
                 <Animated.View
                     style={[
                         styles.modalCard,
-                        { backgroundColor: colors.cardBackground },
+                        { backgroundColor: colors.cardElevated, shadowColor: colors.shadow },
                         cardAnimatedStyle,
                     ]}
                 >
@@ -126,7 +129,7 @@ export const ConfirmModal = ({
                             <MaterialCommunityIcons
                                 name={icon}
                                 size={buttonsLayout === 'column' ? 32 : 48}
-                                color={buttonsLayout === 'column' ? iconColor : mainColor}
+                                color={buttonsLayout === 'column' ? resolvedIconColor : mainColor}
                             />
                         </Animated.View>
                     )}
@@ -151,22 +154,18 @@ export const ConfirmModal = ({
 
                     {buttonsLayout === 'column' ? (
                         <>
-                            <AnimatedPressable
-                                style={[
-                                    styles.modalBtnPrimaryCol,
-                                    { backgroundColor: mainColor },
-                                    isPrimaryLoading && { opacity: 0.7 },
-                                ]}
+                            <Button
+                                variant="primary"
+                                fullWidth
+                                loading={isPrimaryLoading}
                                 onPress={onPrimaryPress}
                                 disabled={isPrimaryLoading}
                                 accessibilityLabel={primaryButtonText}
+                                style={[styles.modalBtnPrimaryCol, { backgroundColor: mainColor }]}
+                                textStyle={styles.modalBtnPrimaryColTxt}
                             >
-                                {isPrimaryLoading ? (
-                                    <ActivityIndicator color="#fff" />
-                                ) : (
-                                    <Text style={styles.modalBtnPrimaryColTxt}>{primaryButtonText}</Text>
-                                )}
-                            </AnimatedPressable>
+                                {primaryButtonText}
+                            </Button>
                             <AnimatedPressable
                                 style={styles.modalBtnVolver}
                                 onPress={onSecondaryPress}
@@ -190,22 +189,17 @@ export const ConfirmModal = ({
                                     {secondaryButtonText}
                                 </Text>
                             </AnimatedPressable>
-                            <AnimatedPressable
-                                style={[
-                                    styles.modalBtnPrimaryRow,
-                                    { backgroundColor: mainColor },
-                                    isPrimaryLoading && { opacity: 0.7 },
-                                ]}
+                            <Button
+                                variant="primary"
                                 onPress={onPrimaryPress}
+                                loading={isPrimaryLoading}
                                 disabled={isPrimaryLoading}
                                 accessibilityLabel={primaryButtonText}
+                                style={[styles.modalBtnPrimaryRow, { backgroundColor: mainColor }]}
+                                textStyle={styles.modalBtnPrimaryRowTexto}
                             >
-                                {isPrimaryLoading ? (
-                                    <ActivityIndicator color="#fff" />
-                                ) : (
-                                    <Text style={styles.modalBtnPrimaryRowTexto}>{primaryButtonText}</Text>
-                                )}
-                            </AnimatedPressable>
+                                {primaryButtonText}
+                            </Button>
                         </View>
                     )}
                 </Animated.View>
@@ -217,18 +211,16 @@ export const ConfirmModal = ({
 const styles = StyleSheet.create({
     modalOverlay: {
         flex: 1,
-        backgroundColor: 'rgba(0,0,0,0.45)',
         justifyContent: 'center',
         alignItems: 'center',
         padding: 24,
     },
     modalCard: {
-        borderRadius: 24,
+        borderRadius: radius.xl,
         padding: 28,
         width: '90%',
         alignItems: 'center',
         gap: 12,
-        shadowColor: '#000',
         shadowOffset: { width: 0, height: 10 },
         shadowOpacity: 0.15,
         shadowRadius: 20,
@@ -243,38 +235,39 @@ const styles = StyleSheet.create({
         marginBottom: 4,
     },
     modalTitulo: {
+        fontFamily: fonts.bold,
         fontSize: 18,
-        fontWeight: '800',
         textAlign: 'center',
     },
     modalSubtituloCol: {
+        fontFamily: fonts.regular,
         fontSize: 13,
         textAlign: 'center',
         lineHeight: 20,
     },
     modalBtnPrimaryCol: {
-        borderRadius: 12,
+        borderRadius: radius.md,
         paddingVertical: 14,
         paddingHorizontal: 24,
         width: '100%',
-        alignItems: 'center',
+        minHeight: 48,
         marginTop: 6,
     },
     modalBtnPrimaryColTxt: {
         fontSize: 15,
-        fontWeight: '700',
-        color: '#ffffff',
+        fontFamily: fonts.bold,
     },
     modalBtnVolver: {
         paddingVertical: 10,
         paddingHorizontal: 16,
-        borderRadius: 8,
+        borderRadius: radius.sm,
     },
     modalBtnVolverTxt: {
         fontSize: 14,
-        fontWeight: '600',
+        fontFamily: fonts.semibold,
     },
     modalSubtituloRow: {
+        fontFamily: fonts.regular,
         fontSize: 14,
         textAlign: 'center',
         lineHeight: 22,
@@ -292,21 +285,19 @@ const styles = StyleSheet.create({
         borderRadius: 10,
         borderWidth: 1,
         alignItems: 'center',
+        justifyContent: 'center',
     },
     modalBtnCancelarRowTexto: {
-        fontWeight: '600',
+        fontFamily: fonts.semibold,
         fontSize: 14,
     },
     modalBtnPrimaryRow: {
         flex: 1,
-        paddingVertical: 12,
+        minHeight: 48,
         borderRadius: 10,
-        alignItems: 'center',
-        justifyContent: 'center',
     },
     modalBtnPrimaryRowTexto: {
-        fontWeight: '700',
-        color: '#fff',
+        fontFamily: fonts.bold,
         fontSize: 14,
     },
 });

@@ -1,6 +1,9 @@
+import { palette } from '../theme/palette';
 import React, { useState, useEffect } from 'react';
 import { View, Text, FlatList, StyleSheet, ActivityIndicator, TouchableOpacity, Alert } from 'react-native';
 import { obtenerMisCitas, decidirRenta, cancelarCita } from '../services/api';
+import { useTheme } from '../context/ThemeContext';
+import { Button } from '../ui/Button';
 
 type Cita = {
   id_cita: string;
@@ -13,6 +16,7 @@ type Cita = {
 };
 
 export default function CalendarScreen() {
+  const { colors } = useTheme();
   const [citas, setCitas] = useState<Cita[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -80,11 +84,11 @@ export default function CalendarScreen() {
           <View style={styles.card}>
             <Text style={styles.property}>{item.inmueble.titulo}</Text>
             <Text style={styles.date}>{new Date(item.fecha_hora).toLocaleString()}</Text>
-            <Text style={[styles.status, { color: item.estado === 'ACEPTADA' ? '#2B9348' : item.estado === 'RECHAZADA' ? '#DC2F02' : '#FFB800' }]}>
+            <Text style={[styles.status, { color: item.estado === 'ACEPTADA' ? palette.success : item.estado === 'RECHAZADA' ? palette.errorStrong : palette.gold }]}>
               Estado: {item.estado}
             </Text>
             {item.estado_renta && (
-              <Text style={[styles.statusRenta, { color: item.estado_renta === 'APROBADO' ? '#2B9348' : '#DC2F02' }]}>
+              <Text style={[styles.statusRenta, { color: item.estado_renta === 'APROBADO' ? colors.success : colors.error }]}>
                 Renta: {item.estado_renta}
               </Text>
             )}
@@ -120,24 +124,24 @@ export default function CalendarScreen() {
             )}
           </View>
         )}
-        ListEmptyComponent={<Text style={styles.empty}>No hay citas programadas.</Text>}
+        ListEmptyComponent={<Text style={[styles.empty, { color: colors.textSecondary }]}>No hay citas programadas.</Text>}
       />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f8f9fa', paddingHorizontal: 16, paddingTop: 20, marginTop: 25 },
-  title: { fontSize: 25, fontWeight: 'bold', marginBottom: 16, color: '#1a1a2e' },
-  card: { backgroundColor: '#fff', borderRadius: 12, padding: 16, marginBottom: 12, elevation: 2 },
+  container: { flex: 1, backgroundColor: palette.gray50, paddingHorizontal: 16, paddingTop: 20, marginTop: 25 },
+  title: { fontSize: 25, fontWeight: 'bold', marginBottom: 16, color: palette.brandNavy },
+  card: { backgroundColor: palette.white, borderRadius: 12, padding: 16, marginBottom: 12, elevation: 2 },
   property: { fontSize: 18, fontWeight: '600', marginBottom: 4 },
-  date: { fontSize: 14, color: '#555', marginBottom: 4 },
+  date: { fontSize: 14, color: palette.gray600, marginBottom: 4 },
   status: { fontSize: 14, fontWeight: '500' },
   statusRenta: { fontSize: 14, fontWeight: 'bold', marginTop: 4 },
-  empty: { textAlign: 'center', marginTop: 40, color: '#888' },
+  empty: { textAlign: 'center', marginTop: 40, color: palette.gray500 },
   actionsContainer: { flexDirection: 'row', gap: 10, marginTop: 12 },
   btnAction: { flex: 1, paddingVertical: 8, borderRadius: 8, alignItems: 'center' },
-  btnApprove: { backgroundColor: '#2B9348' },
-  btnReject: { backgroundColor: '#DC2F02' },
-  btnActionText: { color: '#fff', fontWeight: '600', fontSize: 14 }
+  btnApprove: { backgroundColor: palette.success },
+  btnReject: { backgroundColor: palette.errorStrong },
+  btnActionText: { color: palette.white, fontWeight: '600', fontSize: 14 }
 });

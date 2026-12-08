@@ -1,3 +1,4 @@
+import { palette } from '../theme/palette';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Image, Alert, ActivityIndicator, Platform } from 'react-native'
 import { useState, useEffect, useMemo } from 'react'
 
@@ -125,8 +126,8 @@ const MisInmuebles = () => {
 
                     <FadeInView delay={30} translateY={14} scaleFrom={0.96} style={styles.vacio}>
 
-                        <MaterialCommunityIcons name="home-off" size={64} color="#ccc" />
-                        <Text style={styles.vacioTexto}>
+                        <MaterialCommunityIcons name="home-off" size={64} color={colors.textMuted} />
+                        <Text style={[styles.vacioTexto, { color: colors.textSecondary }]}>
                             No tienes inmuebles publicados aún
                         </Text>
 
@@ -162,7 +163,7 @@ const MisInmuebles = () => {
                         {/* Menu desplegable */}
                         {menuAbierto === inmueble.id_inmueble && (
 
-                            <FadeInView duration={160} translateY={-6} scaleFrom={0.96} style={[styles.menuDesplegable, { backgroundColor: colors.cardBackground, shadowColor: isDark ? 'transparent' : '#000', borderColor: colors.border, borderWidth: isDark ? 1 : 0 }]}>
+                            <FadeInView duration={160} translateY={-6} scaleFrom={0.96} style={[styles.menuDesplegable, { backgroundColor: colors.cardBackground, shadowColor: isDark ? 'transparent' : palette.black, borderColor: colors.border, borderWidth: isDark ? 1 : 0 }]}>
 
                                 <TouchableOpacity style={styles.menuItem} accessibilityRole="button" accessibilityLabel={`Editar ${inmueble.titulo}`} onPress={() => editarInmueble(inmueble)}>
                                     <MaterialCommunityIcons name="pencil" size={18} color={colors.buttonMain}/>
@@ -193,7 +194,7 @@ const MisInmuebles = () => {
                     scaleTo={0.92}
                     accessibilityLabel="Agregar nuevo inmueble"
                 >
-                    <MaterialCommunityIcons name="plus" size={26} color="#fff"/>
+                    <MaterialCommunityIcons name="plus" size={26} color={palette.white}/>
                 </AnimatedPressable>
             )}
 
@@ -220,19 +221,19 @@ export default MisInmuebles
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: "#f5f7fa",
+        backgroundColor: palette.gray100,
     },
     btnFlotante: {
         position: "absolute",
         right: 20,
-        backgroundColor: "#205EA6",
+        backgroundColor: palette.brandOrange,
         borderRadius: 30,
         width: 56,
         height: 56,
         justifyContent: "center",
         alignItems: "center",
         elevation: 6,
-        shadowColor: "#000",
+        shadowColor: palette.black,
         shadowOpacity: 0.2,
         shadowRadius: 8,
     },
@@ -243,18 +244,18 @@ const styles = StyleSheet.create({
         justifyContent: "space-between",
         paddingHorizontal: 20,
         paddingVertical: 16,
-        backgroundColor: "#fff",
+        backgroundColor: palette.white,
         borderBottomWidth: 1,
-        borderBottomColor: "#eee",
+        borderBottomColor: palette.gray200,
     },
     titulo: {
         fontSize: 25,
         fontWeight: "800",
-        color: "#1a1a2e",
+        color: palette.brandNavy,
     },
     btnNuevo: {
         flexDirection: "row",
-        backgroundColor: "#205EA6",
+        backgroundColor: palette.brandOrange,
         borderRadius: 20,
         paddingVertical: 8,
         paddingHorizontal: 16,
@@ -262,16 +263,16 @@ const styles = StyleSheet.create({
         gap: 6,
     },
     btnNuevoTexto: {
-        color: "#fff",
+        color: palette.white,
         fontWeight: "700",
         fontSize: 14,
     },
     card: {
-        backgroundColor: "#fff",
+        backgroundColor: palette.white,
         borderRadius: 14,
         overflow: "hidden",
         elevation: 2,
-        shadowColor: "#000",
+        shadowColor: palette.black,
         shadowOpacity: 0.08,
         shadowRadius: 6,
         position: "relative",
@@ -293,7 +294,7 @@ const styles = StyleSheet.create({
     cardTitulo: {
         fontSize: 16,
         fontWeight: "700",
-        color: "#1a1a2e",
+        color: palette.brandNavy,
     },
     cardUbicacionRow: {
         flexDirection: "row",
@@ -303,12 +304,12 @@ const styles = StyleSheet.create({
     },
     cardUbicacion: {
         fontSize: 12,
-        color: "#888",
+        color: palette.gray500,
         flex: 1,
     },
     cardDescripcion: {
         fontSize: 14,
-        color: "#888",
+        color: palette.gray500,
         marginTop: 10,
     },
     btnMenu: {
@@ -322,12 +323,12 @@ const styles = StyleSheet.create({
     cardPrecio: {
         fontSize: 18,
         fontWeight: "800",
-        color: "#205EA6",
+        color: palette.brandOrange,
     },
     cardMes: {
         fontSize: 12,
         fontWeight: "400",
-        color: "#888",
+        color: palette.gray500,
     },
     badge: {
         borderRadius: 12,
@@ -335,33 +336,33 @@ const styles = StyleSheet.create({
         paddingHorizontal: 10,
     },
     badgePublicado: {
-        backgroundColor: "#2090a6",
+        backgroundColor: palette.info,
         borderWidth: 1.5,
-        borderColor: "#2090a6"
+        borderColor: palette.info
     },
     badgePendiente: {
-        backgroundColor: "#ffffff",
+        backgroundColor: palette.white,
         borderWidth: 1.5,
-        borderColor: "#205EA6"
+        borderColor: palette.brandOrange
     },
     badgeTexto: {
         fontSize: 12,
         fontWeight: "700",
     },
     badgeTextoPublicado: {
-        color: "#ffffff",
+        color: palette.white,
     },
     badgeTextoPendiente: {
-        color: "#205EA6",
+        color: palette.brandOrange,
     },
     menuDesplegable: {
         position: "absolute",
         top: 8,
         right: 8,
-        backgroundColor: "#fff",
+        backgroundColor: palette.white,
         borderRadius: 10,
         elevation: 6,
-        shadowColor: "#000",
+        shadowColor: palette.black,
         shadowOpacity: 0.15,
         shadowRadius: 8,
         minWidth: 130,
@@ -377,12 +378,12 @@ const styles = StyleSheet.create({
     },
     menuDivider: {
         height: 1,
-        backgroundColor: "#eee",
+        backgroundColor: palette.gray200,
     },
     menuItemTexto: {
         fontSize: 14,
         fontWeight: "600",
-        color: "#1a1a2e",
+        color: palette.brandNavy,
     },
     vacio: {
         alignItems: "center",
@@ -391,18 +392,18 @@ const styles = StyleSheet.create({
     },
     vacioTexto: {
         fontSize: 15,
-        color: "#aaa",
+        color: palette.gray400,
         textAlign: "center",
     },
     btnNuevoVacio: {
-        backgroundColor: "#205EA6",
+        backgroundColor: palette.brandOrange,
         borderRadius: 20,
         paddingVertical: 10,
         paddingHorizontal: 20,
         marginTop: 8,
     },
     btnNuevoVacioTexto: {
-        color: "#fff",
+        color: palette.white,
         fontWeight: "700",
         fontSize: 14,
     },

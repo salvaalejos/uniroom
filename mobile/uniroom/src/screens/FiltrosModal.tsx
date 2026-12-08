@@ -1,3 +1,4 @@
+import { palette } from '../theme/palette';
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, ScrollView, TextInput, Modal, Dimensions, Platform } from 'react-native';
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
@@ -116,7 +117,7 @@ export default function FiltrosModal({ visible, onApply, onClose, initialFilters
                     ]}
                 >
                     {/* Barra de arrastre visual */}
-                    <View style={[styles.dragPill, { backgroundColor: isDark ? '#475569' : '#CBD5E1' }]} />
+                    <View style={[styles.dragPill, { backgroundColor: isDark ? palette.gray700 : palette.gray300 }]} />
 
                     <View style={styles.header}>
                         <Text style={[styles.titulo, { color: colors.textPrimary }]} accessibilityRole="header">
@@ -238,7 +239,7 @@ export default function FiltrosModal({ visible, onApply, onClose, initialFilters
                                             <Text style={[styles.chipText, { color: colors.textSecondary }, activo && styles.whiteText]}>
                                                 {s}
                                             </Text>
-                                            <MaterialCommunityIcons name="star" size={14} color={activo ? "#fff" : "#f39c12"} />
+                                            <MaterialCommunityIcons name="star" size={14} color={activo ? palette.white : palette.warningStrong} />
                                         </View>
                                     </AnimatedPressable>
                                 );
@@ -259,8 +260,8 @@ export default function FiltrosModal({ visible, onApply, onClose, initialFilters
                                         accessibilityLabel={`Servicio ${s}`}
                                         style={[
                                             styles.cardUI,
-                                            { backgroundColor: isDark ? colors.cardBackground : "#FFF", borderColor: colors.border },
-                                            activo && { borderColor: colors.buttonMain, backgroundColor: isDark ? colors.cardBackground : '#EBF5FB' },
+                                            { backgroundColor: isDark ? colors.cardBackground : palette.white, borderColor: colors.border },
+                                            activo && { borderColor: colors.buttonMain, backgroundColor: isDark ? colors.cardBackground : palette.infoSoft },
                                         ]}
                                         onPress={() => toggleServicio(s)}
                                     >
@@ -291,17 +292,17 @@ export default function FiltrosModal({ visible, onApply, onClose, initialFilters
                                         accessibilityLabel={`Restricción ${r}`}
                                         style={[
                                             styles.cardUI,
-                                            { backgroundColor: isDark ? colors.cardBackground : "#FFF", borderColor: colors.border },
-                                            activo && { borderColor: '#E74C3C', backgroundColor: isDark ? colors.cardBackground : '#FDEAEA' },
+                                            { backgroundColor: isDark ? colors.cardBackground : palette.white, borderColor: colors.border },
+                                            activo && { borderColor: palette.error, backgroundColor: isDark ? colors.cardBackground : palette.errorSoft },
                                         ]}
                                         onPress={() => toggleRestriccion(r)}
                                     >
                                         <MaterialCommunityIcons
                                             name={(RESTRICCIONES_ICONS[r] || "cancel") as any}
                                             size={28}
-                                            color={activo ? '#E74C3C' : colors.textSecondary}
+                                            color={activo ? palette.error : colors.textSecondary}
                                         />
-                                        <Text style={[styles.cardUITexto, { color: colors.textSecondary }, activo && { color: '#E74C3C' }]}>
+                                        <Text style={[styles.cardUITexto, { color: colors.textSecondary }, activo && { color: palette.error }]}>
                                             {r}
                                         </Text>
                                     </AnimatedPressable>
@@ -326,7 +327,7 @@ export default function FiltrosModal({ visible, onApply, onClose, initialFilters
 }
 
 const styles = StyleSheet.create({
-    overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
+    overlay: { flex: 1, backgroundColor: palette.overlay, justifyContent: 'flex-end' },
     container: { borderTopLeftRadius: 28, borderTopRightRadius: 28, height: '90%', paddingBottom: Platform.OS === 'ios' ? 40 : 20 },
     dragPill: { width: 36, height: 5, borderRadius: 2.5, alignSelf: 'center', marginTop: 12 },
     header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 24, paddingTop: 16, paddingBottom: 12 },
@@ -340,7 +341,7 @@ const styles = StyleSheet.create({
     grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
     chip: { paddingVertical: 10, paddingHorizontal: 16, borderRadius: 20, borderWidth: 1.5 },
     chipText: { fontWeight: '600' },
-    whiteText: { color: '#fff' },
+    whiteText: { color: palette.white },
     starContainer: { flexDirection: 'row', alignItems: 'center', gap: 4 },
     manualContainer: { marginTop: 14, flexDirection: 'row', alignItems: 'center', gap: 12 },
     manualLabel: { fontSize: 14, fontWeight: '500' },
@@ -368,5 +369,5 @@ const styles = StyleSheet.create({
     },
     footer: { paddingHorizontal: 24, paddingTop: 16, borderTopWidth: 1 },
     btnAplicar: { padding: 16, borderRadius: 14, alignItems: 'center' },
-    btnText: { color: '#fff', fontSize: 16, fontWeight: 'bold' },
+    btnText: { color: palette.white, fontSize: 16, fontWeight: 'bold' },
 });

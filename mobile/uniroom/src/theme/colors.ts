@@ -1,35 +1,112 @@
-export const lightColors = {
-    background: '#F0F6FC', // Cleaner, more neutral light blue
-    backgroundSecondary: '#E1ECF4', // Slightly deeper for contrast
-    cardBackground: '#FFFFFF', // Clean white for cards
-    textPrimary: '#0A1E3F', // Deep navy for high contrast readability
-    textSecondary: '#5C6D82', // Modern slate gray
-    buttonMain: '#1A62C6', // Slightly more vibrant primary blue
-    buttonText: '#FFFFFF',
-    accent: '#007AFF', // Modern iOS-like blue accent
-    border: '#D0D9E4', // Soft blue-gray border
-    error: '#E63946', // Vibrant modern red
+import { brandTokens } from '../ui/tokens';
+
+export interface ThemeColors {
+    background: string;
+    backgroundSecondary: string;
+    cardBackground: string;
+    cardElevated: string;
+    headerBackground: string;
+    navBackground: string;
+    navInactive: string;
+    navActive: string;
+    textPrimary: string;
+    textSecondary: string;
+    textMuted: string;
+    buttonMain: string;
+    buttonText: string;
+    accent: string;
+    accentSoft: string;
+    iconBackground: string;
+    border: string;
+    inputBackground: string;
+    error: string;
+    errorBackground: string;
+    success: string;
+    successBackground: string;
+    warning: string;
+    warningBackground: string;
+    info: string;
+    overlay: string;
+    shadow: string;
+    disabled: string;
+    disabledText: string;
+    orange: string;
+    lightOrange: string;
+    beige: string;
+    navy: string;
+    white: string;
+}
+
+export const lightColors: ThemeColors = {
+    background: brandTokens.beige,
+    backgroundSecondary: '#EDE4DC',
+    cardBackground: brandTokens.white,
+    cardElevated: brandTokens.white,
+    headerBackground: brandTokens.beige,
+    navBackground: brandTokens.navy,
+    navInactive: brandTokens.beige,
+    navActive: brandTokens.orange,
+    textPrimary: brandTokens.navy,
+    textSecondary: '#5C6B7A',
+    textMuted: '#7F8C8D',
+    buttonMain: brandTokens.orange,
+    buttonText: brandTokens.white,
+    accent: brandTokens.orange,
+    accentSoft: brandTokens.lightOrange,
+    iconBackground: brandTokens.lightOrange,
+    border: '#E6D8CC',
+    inputBackground: brandTokens.white,
+    error: '#C0392B',
     errorBackground: '#FDEDEC',
-    success: '#10B981', // Emerald green
-    successBackground: '#ECFDF5',
-    headerBackground: '#F0F6FC', 
+    success: '#2B9348',
+    successBackground: '#E8F5E9',
+    warning: '#B9770E',
+    warningBackground: '#FFF3E0',
+    info: '#1F6FA6',
+    overlay: 'rgba(26,37,48,0.55)',
+    shadow: brandTokens.navy,
+    disabled: brandTokens.lightOrange,
+    disabledText: '#8A7A6D',
+    orange: brandTokens.orange,
+    lightOrange: brandTokens.lightOrange,
+    beige: brandTokens.beige,
+    navy: brandTokens.navy,
+    white: brandTokens.white,
 };
 
-export const darkColors = {
-    background: '#0B1221', // Deep sleek dark blue
-    backgroundSecondary: '#111D35',
-    cardBackground: '#111D35',
-    textPrimary: '#E2E8F0', // Soft white for less eye strain
-    textSecondary: '#94A3B8', // Slate gray
-    buttonMain: '#3B82F6', // Brighter blue for dark mode
-    buttonText: '#FFFFFF',
-    accent: '#38BDF8', // Sky blue accent
-    border: '#1E293B',
-    error: '#EF4444',
-    errorBackground: '#450A0A',
-    success: '#10B981',
-    successBackground: '#022C22',
-    headerBackground: '#0B1221',
+export const darkColors: ThemeColors = {
+    background: brandTokens.navy,
+    backgroundSecondary: brandTokens.darkSurface,
+    cardBackground: brandTokens.darkSurface,
+    cardElevated: brandTokens.darkSurfaceElevated,
+    headerBackground: brandTokens.navy,
+    navBackground: brandTokens.darkSurface,
+    navInactive: '#9AA9B8',
+    navActive: brandTokens.orange,
+    textPrimary: brandTokens.beige,
+    textSecondary: '#C3CED9',
+    textMuted: '#9AA9B8',
+    buttonMain: brandTokens.orange,
+    buttonText: brandTokens.white,
+    accent: brandTokens.orange,
+    accentSoft: brandTokens.lightOrange,
+    iconBackground: brandTokens.darkSurfaceElevated,
+    border: brandTokens.darkSurfaceElevated,
+    inputBackground: brandTokens.darkSurfaceElevated,
+    error: '#FF6B6B',
+    errorBackground: '#3A1F1F',
+    success: '#4ADE80',
+    successBackground: '#1A3A2A',
+    warning: '#FFD166',
+    warningBackground: '#3A301A',
+    info: '#7CC4F5',
+    overlay: 'rgba(10,16,24,0.7)',
+    shadow: '#0B1118',
+    disabled: brandTokens.darkSurfaceElevated,
+    disabledText: '#7E8C9A',
+    orange: brandTokens.orange,
+    lightOrange: brandTokens.lightOrange,
+    beige: brandTokens.beige,
+    navy: brandTokens.navy,
+    white: brandTokens.white,
 };
-
-export type ThemeColors = typeof lightColors;

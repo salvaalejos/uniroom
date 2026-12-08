@@ -26,6 +26,7 @@ interface StarItemProps {
     iconName: 'star' | 'star-outline' | 'star-half';
     size: number;
     activeColor: string;
+    emptyColor: string;
     isFilled: boolean;
     readonly: boolean;
     onSelect?: (star: number) => void;
@@ -37,6 +38,7 @@ const AnimatedStarItem: React.FC<StarItemProps> = ({
     iconName,
     size,
     activeColor,
+    emptyColor,
     isFilled,
     readonly,
     onSelect,
@@ -73,7 +75,7 @@ const AnimatedStarItem: React.FC<StarItemProps> = ({
             <MaterialCommunityIcons
                 name={iconName}
                 size={size}
-                color={readonly ? activeColor : isFilled ? activeColor : '#ccc'}
+                color={readonly ? activeColor : isFilled ? activeColor : emptyColor}
             />
         </Animated.View>
     );
@@ -117,10 +119,13 @@ export const RatingStars = ({
     rating,
     maxStars = 5,
     size = 25,
-    color = '#f39c12',
+    color,
     onChange,
     readonly = true,
 }: RatingStarsProps) => {
+    const { colors } = useTheme();
+    const activeColor = color || colors.buttonMain;
+
     const renderStars = () => {
         const stars = [];
         for (let i = 1; i <= maxStars; i++) {
@@ -145,7 +150,8 @@ export const RatingStars = ({
                     maxStars={maxStars}
                     iconName={iconName}
                     size={size}
-                    activeColor={color}
+                    activeColor={activeColor}
+                    emptyColor={colors.border}
                     isFilled={i <= rating}
                     readonly={readonly}
                     onSelect={onChange}

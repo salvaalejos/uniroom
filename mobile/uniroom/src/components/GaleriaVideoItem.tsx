@@ -10,7 +10,6 @@ export const GaleriaVideoItem = ({ src }: { src: string }) => {
         <VideoView
             player={player}
             style={{ width: SCREEN_WIDTH, height: SCREEN_HEIGHT * 0.6 }}
-            allowsFullscreen
         />
     )
 }

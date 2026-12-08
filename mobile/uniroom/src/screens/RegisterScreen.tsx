@@ -1,3 +1,4 @@
+import { palette } from '../theme/palette';
 import React, { useState, useMemo } from 'react';
 import * as ImagePicker from 'expo-image-picker';
 import {
@@ -256,9 +257,9 @@ export default function RegisterScreen({ navigation, route }: any) {
             <Ionicons
                 name={passed ? "checkmark-circle" : "ellipse-outline"}
                 size={15}
-                color={passed ? "#27AE60" : colors.textSecondary}
+                color={passed ? palette.success : colors.textSecondary}
             />
-            <Text style={[styles.checkItemText, { color: passed ? "#27AE60" : colors.textSecondary }]}>
+            <Text style={[styles.checkItemText, { color: passed ? palette.success : colors.textSecondary }]}>
                 {label}
             </Text>
         </View>
@@ -284,7 +285,7 @@ export default function RegisterScreen({ navigation, route }: any) {
                                 source={{uri: picture}} 
                             />
                         ) : (
-                            <View style={[styles.profile_placeholder, { backgroundColor: isDark ? colors.cardBackground : '#EBF5FB', borderColor: colors.accent }]}>
+                            <View style={[styles.profile_placeholder, { backgroundColor: isDark ? colors.cardBackground : palette.infoSoft, borderColor: colors.accent }]}>
                                 <MaterialCommunityIcons name='camera-plus' size={40} color={colors.accent} />
                                 <Text style={[styles.addPhotoText, { color: colors.accent }]}>Subir foto</Text>
                             </View>
@@ -532,7 +533,7 @@ export default function RegisterScreen({ navigation, route }: any) {
                                 style={[
                                     styles.roleCard,
                                     { backgroundColor: colors.cardBackground, borderColor: fieldErrors.role ? colors.error : colors.border },
-                                    role === 'student' && [styles.roleCardActive, { borderColor: colors.accent, backgroundColor: isDark ? colors.backgroundSecondary : '#EBF5FB' }]
+                                    role === 'student' && [styles.roleCardActive, { borderColor: colors.accent, backgroundColor: isDark ? colors.backgroundSecondary : palette.infoSoft }]
                                 ]}
                                 onPress={() => {
                                     setRole('student');
@@ -555,7 +556,7 @@ export default function RegisterScreen({ navigation, route }: any) {
                                 style={[
                                     styles.roleCard,
                                     { backgroundColor: colors.cardBackground, borderColor: fieldErrors.role ? colors.error : colors.border },
-                                    role === 'landlord' && [styles.roleCardActive, { borderColor: colors.accent, backgroundColor: isDark ? colors.backgroundSecondary : '#EBF5FB' }]
+                                    role === 'landlord' && [styles.roleCardActive, { borderColor: colors.accent, backgroundColor: isDark ? colors.backgroundSecondary : palette.infoSoft }]
                                 ]}
                                 onPress={() => {
                                     setRole('landlord');
@@ -586,7 +587,7 @@ export default function RegisterScreen({ navigation, route }: any) {
                                 style={[
                                     styles.genderCard,
                                     { backgroundColor: colors.cardBackground, borderColor: fieldErrors.gender ? colors.error : colors.border },
-                                    gender === 'man' && [styles.genderCardActive, { borderColor: colors.accent, backgroundColor: isDark ? colors.backgroundSecondary : '#EBF5FB' }]
+                                    gender === 'man' && [styles.genderCardActive, { borderColor: colors.accent, backgroundColor: isDark ? colors.backgroundSecondary : palette.infoSoft }]
                                 ]}
                                 onPress={() => {
                                     setGenger('man');
@@ -613,7 +614,7 @@ export default function RegisterScreen({ navigation, route }: any) {
                                 style={[
                                     styles.genderCard,
                                     { backgroundColor: colors.cardBackground, borderColor: fieldErrors.gender ? colors.error : colors.border },
-                                    gender === 'woman' && [styles.genderCardActive, { borderColor: colors.accent, backgroundColor: isDark ? colors.backgroundSecondary : '#EBF5FB' }]
+                                    gender === 'woman' && [styles.genderCardActive, { borderColor: colors.accent, backgroundColor: isDark ? colors.backgroundSecondary : palette.infoSoft }]
                                 ]}
                                 onPress={() => {
                                     setGenger('woman');
@@ -640,7 +641,7 @@ export default function RegisterScreen({ navigation, route }: any) {
                                 style={[
                                     styles.genderCard,
                                     { backgroundColor: colors.cardBackground, borderColor: fieldErrors.gender ? colors.error : colors.border },
-                                    gender === 'non-binary' && [styles.genderCardActive, { borderColor: colors.accent, backgroundColor: isDark ? colors.backgroundSecondary : '#EBF5FB' }]
+                                    gender === 'non-binary' && [styles.genderCardActive, { borderColor: colors.accent, backgroundColor: isDark ? colors.backgroundSecondary : palette.infoSoft }]
                                 ]}
                                 onPress={() => {
                                     setGenger('non-binary');
@@ -694,31 +695,31 @@ export default function RegisterScreen({ navigation, route }: any) {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: '#F5F7FA',
+        backgroundColor: palette.gray100,
     },
     profile_placeholder: {
         height: 140,
         width: 140,
         borderRadius: 100,
-        backgroundColor: '#EBF5FB',
-        borderColor: '#3498DB',
+        backgroundColor: palette.infoSoft,
+        borderColor: palette.brandOrange,
         borderWidth: 2,
         borderStyle: 'dashed',
         justifyContent: 'center',
         alignItems: 'center',
     },
     addPhotoText: {
-        color: '#3498DB',
+        color: palette.brandOrange,
         fontSize: 14,
         fontWeight: 'bold',
         marginTop: 5,
     },
     profile_picture: {
-        backgroundColor: "#FFFFFF",
+        backgroundColor: palette.white,
         height: 140,
         width: 140,
         borderRadius: 100,
-        borderColor: "#DBDBDB",
+        borderColor: palette.gray300,
         borderWidth: 2,
         padding: 5
     },
@@ -726,7 +727,7 @@ const styles = StyleSheet.create({
         padding: 24,
         flexGrow: 1,
         justifyContent: 'center',
-        backgroundColor: "#DCEEFF"
+        backgroundColor: palette.brandBeige
     },
     headerContainer: {
         marginTop: 30,
@@ -736,27 +737,27 @@ const styles = StyleSheet.create({
     title: {
         fontSize: 32,
         fontWeight: 'bold',
-        color: "#0F2C4F",
+        color: palette.brandNavy,
         padding: 0
     },
     subtitle: {
         fontSize: 16,
-        color: '#7F8C8D',
+        color: palette.gray500,
         marginTop: 5,
         padding: 5
     },
     errorContainer: {
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: '#FDEDEC',
+        backgroundColor: palette.errorSoft,
         padding: 16,
         borderRadius: 12,
         marginBottom: 20,
         borderWidth: 1,
-        borderColor: '#FADBD8',
+        borderColor: palette.errorSoftStrong,
     },
     errorTextUI: {
-        color: '#E74C3C',
+        color: palette.error,
         marginLeft: 8,
         fontSize: 15,
         flex: 1,
@@ -770,16 +771,16 @@ const styles = StyleSheet.create({
     inputContainer: {
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: '#FFFFFF',
+        backgroundColor: palette.white,
         borderRadius: 12,
         borderWidth: 1,
-        borderColor: '#DBDBDB',
+        borderColor: palette.gray300,
     },
     inputField: {
         flex: 1,
         padding: 16,
         fontSize: 16,
-        color: "#0F2C4F"
+        color: palette.brandNavy
     },
     eyeIconContainer: {
         paddingHorizontal: 16,
@@ -820,7 +821,7 @@ const styles = StyleSheet.create({
     roleLabel: {
         fontSize: 16,
         fontWeight: 'bold',
-        color: "#0F2C4F",
+        color: palette.brandNavy,
         marginTop: 6,
         marginBottom: 12,
         textAlign: 'center',
@@ -831,29 +832,29 @@ const styles = StyleSheet.create({
     },
     roleCard: {
         flex: 1,
-        backgroundColor: '#FFFFFF',
+        backgroundColor: palette.white,
         padding: 20,
         borderRadius: 12,
         borderWidth: 2,
-        borderColor: '#DBDBDB',
+        borderColor: palette.gray300,
         alignItems: 'center',
         marginHorizontal: 5,
     },
     roleCardActive: {
-        borderColor: '#3498DB',
-        backgroundColor: '#EBF5FB',
+        borderColor: palette.brandOrange,
+        backgroundColor: palette.infoSoft,
     },
     roleText: {
         marginTop: 8,
         fontSize: 16,
-        color: '#7F8C8D',
+        color: palette.gray500,
         fontWeight: '600',
     },
     roleTextActive: {
-        color: '#3498DB',
+        color: palette.brandOrange,
     },
     registerButton: {
-        backgroundColor: '#205EA6',
+        backgroundColor: palette.brandOrange,
         padding: 16,
         borderRadius: 12,
         alignItems: 'center',
@@ -863,7 +864,7 @@ const styles = StyleSheet.create({
         opacity: 0.7,
     },
     registerButtonText: {
-        color: '#FFFFFF',
+        color: palette.white,
         fontSize: 18,
         fontWeight: 'bold',
     },
@@ -875,39 +876,39 @@ const styles = StyleSheet.create({
         padding: 10
     },
     footerText: {
-        color: '#7F8C8D',
+        color: palette.gray500,
         fontSize: 15,
     },
     loginText: {
-        color: '#205EA6',
+        color: palette.brandOrange,
         fontSize: 15,
         fontWeight: 'bold',
     },
     genderCard: {
         flex: 1,
-        backgroundColor: '#FFFFFF',
+        backgroundColor: palette.white,
         paddingVertical: 14,
         paddingHorizontal: 8,
         borderRadius: 12,
         borderWidth: 2,
-        borderColor: '#DBDBDB',
+        borderColor: palette.gray300,
         alignItems: 'center',
         marginHorizontal: 5,
         justifyContent: 'center',
     },
     genderCardActive: {
-        borderColor: '#3498DB',
-        backgroundColor: '#EBF5FB',
+        borderColor: palette.brandOrange,
+        backgroundColor: palette.infoSoft,
     },
     genderText: {
         marginTop: 8,
         fontSize: 13,
-        color: '#7F8C8D',
+        color: palette.gray500,
         fontWeight: '600',
         textAlign: 'center',
     },
     genderTextActive: {
-        color: '#3498DB',
+        color: palette.brandOrange,
     },
     title_container: {
         marginTop: 20,

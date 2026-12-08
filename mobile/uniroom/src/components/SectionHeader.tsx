@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { Text, StyleSheet } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 import Animated, {
     useSharedValue,
     useAnimatedStyle,
@@ -8,6 +8,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useTheme } from '../context/ThemeContext';
 import { useMotionConfig } from '../hooks/useMotionConfig';
+import { fonts } from '../ui/tokens';
 
 interface SectionHeaderProps {
     title: string;
@@ -48,6 +49,7 @@ export const SectionHeader = ({ title, style, textStyle, isUppercase = false }: 
                     styles.title,
                     { color: colors.textPrimary },
                     isUppercase && styles.uppercase,
+                    isUppercase && { color: colors.textSecondary },
                     textStyle,
                 ]}
             >
@@ -62,13 +64,13 @@ const styles = StyleSheet.create({
         marginBottom: 10,
     },
     title: {
+        fontFamily: fonts.semibold,
         fontSize: 16,
-        fontWeight: '700',
     },
     uppercase: {
+        fontFamily: fonts.medium,
         fontSize: 13,
         letterSpacing: 1,
         textTransform: 'uppercase',
-        color: '#888',
     },
 });

@@ -1,3 +1,4 @@
+import { palette } from '../theme/palette';
 import { View, StyleSheet, Pressable, ActivityIndicator, Alert, Platform, Text } from "react-native"
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs"
 import { useNavigationState } from "@react-navigation/native";
@@ -276,7 +277,7 @@ const TabButton = (props: any) => {
                                         position: 'absolute',
                                         right: -8,
                                         top: -8,
-                                        backgroundColor: '#E74C3C',
+                                        backgroundColor: palette.error,
                                         borderRadius: 10,
                                         minWidth: 18,
                                         height: 18,

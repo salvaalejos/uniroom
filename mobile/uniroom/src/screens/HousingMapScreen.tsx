@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity, Dimensions, ActivityIndicator,
   Alert, StatusBar, Modal as RNModal, FlatList, Animated
@@ -9,6 +9,8 @@ import { Ionicons } from '@expo/vector-icons';
 import PropertyDetailModal from './PropertyDetailModal';
 import { PROPIEDADES, type Propiedad } from '../data/propiedades';
 import { getNearbyRoutesDetails, planRouteToSchool, type RouteDetail } from '../services/routePlanner';
+import { useTheme } from '../context/ThemeContext';
+import type { ThemeColors } from '../theme/colors';
 
 const MAPBOX_TOKEN = process.env.EXPO_PUBLIC_MAPBOX_TOKEN;
 Mapbox.setAccessToken(MAPBOX_TOKEN!);
@@ -19,6 +21,8 @@ const TAB_BAR_HEIGHT = 70;
 const BOTTOM_SPACING = TAB_BAR_HEIGHT + 16;
 
 export default function HousingMapScreen() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
     // ... rest of state declarations ...
   const [modo, setModo] = useState<'buscando' | 'viviendo'>('buscando');
   const [propiedadRentada, setPropiedadRentada] = useState<Propiedad | null>(null);
@@ -197,7 +201,7 @@ export default function HousingMapScreen() {
     if (modo === 'buscando' && esMiCasa) {
       return (
         <Mapbox.PointAnnotation
-          key={prop.id}
+          key={String(prop.id)}
           id={`prop-${prop.id}`}
           coordinate={[prop.lng, prop.lat]}
           onSelected={() => {
@@ -206,14 +210,14 @@ export default function HousingMapScreen() {
           }}
         >
           <View style={styles.marcadorMiCasa}>
-            <Ionicons name="home" size={24} color="#FFF" />
+            <Ionicons name="home" size={24} color={colors.white} />
           </View>
         </Mapbox.PointAnnotation>
       );
     } else if (modo === 'buscando') {
       return (
         <Mapbox.PointAnnotation
-          key={prop.id}
+          key={String(prop.id)}
           id={`prop-${prop.id}`}
           coordinate={[prop.lng, prop.lat]}
           onSelected={() => {
@@ -232,7 +236,7 @@ export default function HousingMapScreen() {
 
   return (
     <View style={styles.contenedor}>
-      <StatusBar barStyle="light-content" backgroundColor="#0F2C4F" />
+      <StatusBar barStyle="light-content" backgroundColor={colors.navy} />
 
       <Mapbox.MapView
         style={styles.mapa}
@@ -246,7 +250,7 @@ export default function HousingMapScreen() {
         {/* Escuela */}
         <Mapbox.PointAnnotation id="escuela" coordinate={[TEC_ITM.longitude, TEC_ITM.latitude]}>
           <View style={styles.marcadorEscuela}>
-            <Ionicons name="school" size={30} color="#FFF" />
+            <Ionicons name="school" size={30} color={colors.white} />
           </View>
         </Mapbox.PointAnnotation>
 
@@ -255,7 +259,7 @@ export default function HousingMapScreen() {
           <Mapbox.PointAnnotation id="miUbicacion" coordinate={[userLocation.lng, userLocation.lat]}>
             <View style={styles.marcadorUsuario}>
               <View style={styles.pulso} />
-              <Ionicons name="person" size={24} color="#FFF" />
+              <Ionicons name="person" size={24} color={colors.white} />
             </View>
           </Mapbox.PointAnnotation>
         )}
@@ -264,7 +268,7 @@ export default function HousingMapScreen() {
         {modo === 'viviendo' && propiedadRentada && (
           <Mapbox.PointAnnotation id="miCasa" coordinate={[propiedadRentada.lng, propiedadRentada.lat]}>
             <View style={styles.marcadorCasaRentada}>
-              <Ionicons name="home" size={26} color="#FFF" />
+              <Ionicons name="home" size={26} color={colors.white} />
             </View>
           </Mapbox.PointAnnotation>
         )}
@@ -275,7 +279,7 @@ export default function HousingMapScreen() {
         {/* Ruta planificada */}
         {plannedRoute && plannedRoute.segments && plannedRoute.segments.map((seg: any, idx: number) => (
           <Mapbox.ShapeSource
-            key={idx}
+            key={String(idx)}
             id={`ruta-${idx}`}
             shape={{
               type: 'Feature',
@@ -300,10 +304,10 @@ export default function HousingMapScreen() {
       {/* Botones flotantes */}
       <View style={styles.controlButtons}>
         <TouchableOpacity style={styles.controlBtn} onPress={centrarEnMiUbicacion}>
-          <Ionicons name="locate" size={26} color="#205EA6" />
+          <Ionicons name="locate" size={26} color={colors.buttonMain} />
         </TouchableOpacity>
         <TouchableOpacity style={styles.controlBtn} onPress={centrarEnEscuela}>
-          <Ionicons name="school" size={26} color="#2B9348" />
+          <Ionicons name="school" size={26} color={colors.success} />
         </TouchableOpacity>
       </View>
 
@@ -314,7 +318,7 @@ export default function HousingMapScreen() {
           <Text style={styles.subtituloPanel}>Toca cualquier marcador para ver detalles</Text>
           {propiedadRentada && (
             <TouchableOpacity style={styles.botonCambioModo} onPress={() => setModo('viviendo')}>
-              <Ionicons name="home" size={18} color="#FFF" />
+              <Ionicons name="home" size={18} color={colors.white} />
               <Text style={styles.textoBoton}>Ver mi ruta diaria</Text>
             </TouchableOpacity>
           )}
@@ -328,21 +332,21 @@ export default function HousingMapScreen() {
                 style={[styles.opcionSwitch, origenRuta === 'ubicacion' && styles.opcionActiva]}
                 onPress={() => setOrigenRuta('ubicacion')}
               >
-                <Ionicons name="person" size={18} color={origenRuta === 'ubicacion' ? '#FFF' : '#6C757D'} />
+                <Ionicons name="person" size={18} color={origenRuta === 'ubicacion' ? colors.white : colors.textSecondary} />
                 <Text style={origenRuta === 'ubicacion' ? styles.textoOpcionActivo : styles.textoOpcion}>Mi ubicación</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.opcionSwitch, origenRuta === 'casa' && styles.opcionActiva]}
                 onPress={() => setOrigenRuta('casa')}
               >
-                <Ionicons name="home" size={18} color={origenRuta === 'casa' ? '#FFF' : '#6C757D'} />
+                <Ionicons name="home" size={18} color={origenRuta === 'casa' ? colors.white : colors.textSecondary} />
                 <Text style={origenRuta === 'casa' ? styles.textoOpcionActivo : styles.textoOpcion}>Mi casa rentada</Text>
               </TouchableOpacity>
             </View>
           </View>
 
           {cargandoRuta ? (
-            <ActivityIndicator style={styles.loaderRuta} color="#205EA6" />
+            <ActivityIndicator style={styles.loaderRuta} color={colors.buttonMain} />
           ) : plannedRoute ? (
             <View style={styles.detalleRuta}>
               <Text style={styles.tituloRuta}>
@@ -360,7 +364,7 @@ export default function HousingMapScreen() {
                 style={styles.botonVerRutas}
                 onPress={() => setShowRoutesList(true)}
               >
-                <Ionicons name="list" size={18} color="#205EA6" />
+                <Ionicons name="list" size={18} color={colors.buttonMain} />
                 <Text style={styles.textoVerRutas}>Ver todas las rutas cercanas</Text>
               </TouchableOpacity>
             </View>
@@ -370,7 +374,7 @@ export default function HousingMapScreen() {
 
           <View style={styles.botonesAccion}>
             <TouchableOpacity style={styles.botonSecundario} onPress={() => setModo('buscando')}>
-              <Ionicons name="search" size={18} color="#205EA6" />
+              <Ionicons name="search" size={18} color={colors.buttonMain} />
               <Text style={styles.textoSecundario}>Buscar viviendas</Text>
             </TouchableOpacity>
             {propiedadRentada && (
@@ -381,7 +385,7 @@ export default function HousingMapScreen() {
                   setModalVisible(true);
                 }}
               >
-                <Ionicons name="star" size={18} color="#FFF" />
+                <Ionicons name="star" size={18} color={colors.white} />
                 <Text style={styles.textoBoton}>Mi vivienda actual</Text>
               </TouchableOpacity>
             )}
@@ -396,7 +400,7 @@ export default function HousingMapScreen() {
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitulo}>Rutas de transporte cercanas</Text>
               <TouchableOpacity onPress={() => setShowRoutesList(false)}>
-                <Ionicons name="close" size={26} color="#0F2C4F" />
+                <Ionicons name="close" size={26} color={colors.textPrimary} />
               </TouchableOpacity>
             </View>
             <FlatList
@@ -440,67 +444,67 @@ export default function HousingMapScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  contenedor: { flex: 1, backgroundColor: '#0F2C4F' },
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
+  contenedor: { flex: 1, backgroundColor: colors.background },
   mapa: { flex: 1 },
   controlButtons: { position: 'absolute', right: 16, top: height * 0.3, gap: 12 },
-  controlBtn: { width: 56, height: 56, borderRadius: 28, backgroundColor: '#FFF', justifyContent: 'center', alignItems: 'center', shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 6, elevation: 8 },
-  marcadorEscuela: { width: 54, height: 54, borderRadius: 27, backgroundColor: '#2B9348', justifyContent: 'center', alignItems: 'center', borderWidth: 3, borderColor: '#FFF', shadowColor: '#000', shadowOpacity: 0.4, shadowRadius: 6, elevation: 8 },
-  marcadorUsuario: { width: 50, height: 50, borderRadius: 25, backgroundColor: '#205EA6', justifyContent: 'center', alignItems: 'center', borderWidth: 3, borderColor: '#FFF', shadowColor: '#000', shadowOpacity: 0.4, shadowRadius: 6, elevation: 8 },
-  pulso: { position: 'absolute', width: 80, height: 80, borderRadius: 40, backgroundColor: '#205EA6', opacity: 0.3 },
-  marcadorCasaRentada: { width: 52, height: 52, borderRadius: 26, backgroundColor: '#FF6B35', justifyContent: 'center', alignItems: 'center', borderWidth: 3, borderColor: '#FFF', shadowColor: '#000', shadowOpacity: 0.4, shadowRadius: 6, elevation: 8 },
-  marcadorMiCasa: { width: 48, height: 48, borderRadius: 24, backgroundColor: '#FFD966', justifyContent: 'center', alignItems: 'center', borderWidth: 2, borderColor: '#FFF', shadowColor: '#000', shadowOpacity: 0.3, shadowRadius: 4, elevation: 6 },
-  pinPrecio: { backgroundColor: '#1a1a2e', borderRadius: 28, paddingVertical: 8, paddingHorizontal: 16, borderWidth: 2, borderColor: '#FFF', elevation: 6, shadowColor: '#000', shadowOpacity: 0.3 },
-  pinTexto: { color: '#FFF', fontWeight: 'bold', fontSize: 14 },
-  panelBusqueda: { position: 'absolute', bottom: BOTTOM_SPACING, left: 20, right: 20, backgroundColor: '#FFF', borderRadius: 32, padding: 20, elevation: 12, shadowColor: '#000', shadowOpacity: 0.2 },
-  panelViviendo: { position: 'absolute', bottom: BOTTOM_SPACING, left: 20, right: 20, backgroundColor: '#FFF', borderRadius: 32, padding: 20, alignItems: 'center', elevation: 12 },
-  tituloPanel: { fontSize: 20, fontWeight: 'bold', color: '#0F2C4F', textAlign: 'center', marginBottom: 6 },
-  subtituloPanel: { fontSize: 14, color: '#6C757D', textAlign: 'center', marginBottom: 16 },
-  botonCambioModo: { backgroundColor: '#205EA6', flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8, paddingVertical: 12, borderRadius: 40 },
-  textoBoton: { color: '#FFF', fontWeight: 'bold' },
+  controlBtn: { width: 56, height: 56, borderRadius: 28, backgroundColor: colors.cardBackground, justifyContent: 'center', alignItems: 'center', shadowColor: colors.shadow, shadowOpacity: 0.25, shadowRadius: 6, elevation: 8 },
+  marcadorEscuela: { width: 54, height: 54, borderRadius: 27, backgroundColor: colors.success, justifyContent: 'center', alignItems: 'center', borderWidth: 3, borderColor: colors.white, shadowColor: colors.shadow, shadowOpacity: 0.4, shadowRadius: 6, elevation: 8 },
+  marcadorUsuario: { width: 50, height: 50, borderRadius: 25, backgroundColor: colors.orange, justifyContent: 'center', alignItems: 'center', borderWidth: 3, borderColor: colors.white, shadowColor: colors.shadow, shadowOpacity: 0.4, shadowRadius: 6, elevation: 8 },
+  pulso: { position: 'absolute', width: 80, height: 80, borderRadius: 40, backgroundColor: colors.orange, opacity: 0.3 },
+  marcadorCasaRentada: { width: 52, height: 52, borderRadius: 26, backgroundColor: colors.orange, justifyContent: 'center', alignItems: 'center', borderWidth: 3, borderColor: colors.white, shadowColor: colors.shadow, shadowOpacity: 0.4, shadowRadius: 6, elevation: 8 },
+  marcadorMiCasa: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.orange, justifyContent: 'center', alignItems: 'center', borderWidth: 2, borderColor: colors.white, shadowColor: colors.shadow, shadowOpacity: 0.3, shadowRadius: 4, elevation: 6 },
+  pinPrecio: { backgroundColor: colors.navy, borderRadius: 28, paddingVertical: 8, paddingHorizontal: 16, borderWidth: 2, borderColor: colors.white, elevation: 6, shadowColor: colors.shadow, shadowOpacity: 0.3 },
+  pinTexto: { color: colors.white, fontWeight: 'bold', fontSize: 14 },
+  panelBusqueda: { position: 'absolute', bottom: BOTTOM_SPACING, left: 20, right: 20, backgroundColor: colors.cardBackground, borderRadius: 32, padding: 20, elevation: 12, shadowColor: colors.shadow, shadowOpacity: 0.2 },
+  panelViviendo: { position: 'absolute', bottom: BOTTOM_SPACING, left: 20, right: 20, backgroundColor: colors.cardBackground, borderRadius: 32, padding: 20, alignItems: 'center', elevation: 12 },
+  tituloPanel: { fontSize: 20, fontWeight: 'bold', color: colors.textPrimary, textAlign: 'center', marginBottom: 6 },
+  subtituloPanel: { fontSize: 14, color: colors.textSecondary, textAlign: 'center', marginBottom: 16 },
+  botonCambioModo: { backgroundColor: colors.buttonMain, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8, paddingVertical: 12, borderRadius: 40 },
+  textoBoton: { color: colors.buttonText, fontWeight: 'bold' },
   switchContainer: { marginBottom: 16, width: '100%' },
-  labelSwitch: { fontSize: 15, fontWeight: '600', textAlign: 'center', marginBottom: 10 },
+  labelSwitch: { fontSize: 15, fontWeight: '600', textAlign: 'center', marginBottom: 10, color: colors.textPrimary },
   switchWrapper: { flexDirection: 'row', gap: 12 },
-  opcionSwitch: { flex: 1, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8, paddingVertical: 10, borderRadius: 40, backgroundColor: '#F0F2F5' },
-  opcionActiva: { backgroundColor: '#205EA6' },
-  textoOpcion: { color: '#6C757D', fontWeight: '500' },
-  textoOpcionActivo: { color: '#FFF', fontWeight: 'bold' },
+  opcionSwitch: { flex: 1, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8, paddingVertical: 10, borderRadius: 40, backgroundColor: colors.backgroundSecondary },
+  opcionActiva: { backgroundColor: colors.buttonMain },
+  textoOpcion: { color: colors.textSecondary, fontWeight: '500' },
+  textoOpcionActivo: { color: colors.buttonText, fontWeight: 'bold' },
   loaderRuta: { marginVertical: 12 },
-  detalleRuta: { backgroundColor: '#F8F9FA', borderRadius: 20, padding: 12, width: '100%', marginBottom: 16 },
-  tituloRuta: { fontSize: 16, fontWeight: 'bold', marginBottom: 8, textAlign: 'center' },
+  detalleRuta: { backgroundColor: colors.backgroundSecondary, borderRadius: 20, padding: 12, width: '100%', marginBottom: 16 },
+  tituloRuta: { fontSize: 16, fontWeight: 'bold', marginBottom: 8, textAlign: 'center', color: colors.textPrimary },
   segmento: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 },
   colorMuestra: { width: 20, height: 20, borderRadius: 10 },
-  textoSegmento: { fontSize: 13, color: '#0F2C4F', flex: 1 },
-  botonVerRutas: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6, marginTop: 8, paddingVertical: 6, borderRadius: 20, backgroundColor: '#E9ECEF' },
-  textoVerRutas: { fontSize: 12, color: '#205EA6', fontWeight: '500' },
+  textoSegmento: { fontSize: 13, color: colors.textPrimary, flex: 1 },
+  botonVerRutas: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6, marginTop: 8, paddingVertical: 6, borderRadius: 20, backgroundColor: colors.backgroundSecondary },
+  textoVerRutas: { fontSize: 12, color: colors.buttonMain, fontWeight: '500' },
   botonesAccion: { flexDirection: 'row', gap: 12, marginTop: 8, width: '100%' },
-  botonPrincipal: { flex: 1, backgroundColor: '#205EA6', flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8, paddingVertical: 12, borderRadius: 40 },
-  botonSecundario: { flex: 1, backgroundColor: '#E9ECEF', flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8, paddingVertical: 12, borderRadius: 40 },
-  textoSecundario: { color: '#205EA6', fontWeight: 'bold' },
-  modalRutasContainer: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.5)' },
-  modalRutasContent: { backgroundColor: '#FFF', borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 20, maxHeight: height * 0.7 },
+  botonPrincipal: { flex: 1, backgroundColor: colors.buttonMain, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8, paddingVertical: 12, borderRadius: 40 },
+  botonSecundario: { flex: 1, backgroundColor: colors.backgroundSecondary, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8, paddingVertical: 12, borderRadius: 40 },
+  textoSecundario: { color: colors.buttonMain, fontWeight: 'bold' },
+  modalRutasContainer: { flex: 1, justifyContent: 'flex-end', backgroundColor: colors.overlay },
+  modalRutasContent: { backgroundColor: colors.cardBackground, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 20, maxHeight: height * 0.7 },
   modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 },
-  modalTitulo: { fontSize: 18, fontWeight: 'bold', color: '#0F2C4F' },
-  rutaItem: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: '#E9ECEF' },
+  modalTitulo: { fontSize: 18, fontWeight: 'bold', color: colors.textPrimary },
+  rutaItem: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.border },
   rutaInfo: { flex: 1 },
-  rutaNombre: { fontSize: 16, fontWeight: 'bold', color: '#0F2C4F' },
-  rutaDetalle: { fontSize: 12, color: '#6C757D', marginTop: 2 },
-  textoVacio: { textAlign: 'center', color: '#6C757D', marginTop: 20 },
+  rutaNombre: { fontSize: 16, fontWeight: 'bold', color: colors.textPrimary },
+  rutaDetalle: { fontSize: 12, color: colors.textSecondary, marginTop: 2 },
+  textoVacio: { textAlign: 'center', color: colors.textSecondary, marginTop: 20 },
   snackbar: {
     position: 'absolute',
     bottom: 100,
     left: 20,
     right: 20,
-    backgroundColor: '#2B9348',
+    backgroundColor: colors.success,
     paddingVertical: 12,
     paddingHorizontal: 20,
     borderRadius: 30,
     alignItems: 'center',
-    shadowColor: '#000',
+    shadowColor: colors.shadow,
     shadowOpacity: 0.2,
     shadowRadius: 8,
     elevation: 6,
     zIndex: 1000,
   },
-  snackbarText: { color: '#FFF', fontWeight: 'bold', fontSize: 14 },
+  snackbarText: { color: colors.white, fontWeight: 'bold', fontSize: 14 },
 });

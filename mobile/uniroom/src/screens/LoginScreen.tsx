@@ -1,3 +1,4 @@
+import { palette } from '../theme/palette';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
     ActivityIndicator,
@@ -485,13 +486,13 @@ const styles = StyleSheet.create({
     title: {
         fontSize: 42,
         fontWeight: 'bold',
-        color: '#0F2C4F',
+        color: palette.brandNavy,
         marginBottom: 8,
         textAlign: 'center',
     },
     slogan: {
         fontSize: 16,
-        color: '#7F8C8D',
+        color: palette.gray500,
         textAlign: 'center',
     },
     formContainer: {
@@ -504,16 +505,16 @@ const styles = StyleSheet.create({
     inputContainer: {
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: '#FFFFFF',
+        backgroundColor: palette.white,
         borderRadius: 12,
         borderWidth: 1,
-        borderColor: '#DBDBDB',
+        borderColor: palette.gray300,
     },
     inputField: {
         flex: 1,
         padding: 16,
         fontSize: 16,
-        color: "#000000"
+        color: palette.black
     },
     eyeIconContainer: {
         paddingHorizontal: 16,
@@ -532,35 +533,35 @@ const styles = StyleSheet.create({
         flex: 1,
     },
     loginButton: {
-        backgroundColor: '#205EA6',
+        backgroundColor: palette.brandOrange,
         padding: 16,
         borderRadius: 12,
         alignItems: 'center',
         marginTop: 8,
     },
     loginButtonText: {
-        color: '#FFFFFF',
+        color: palette.white,
         fontSize: 18,
         fontWeight: 'bold',
     },
     errorContainer: {
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: '#FDEDEC',
+        backgroundColor: palette.errorSoft,
         padding: 14,
         borderRadius: 12,
         marginTop: 16,
         borderWidth: 1,
-        borderColor: '#FADBD8',
+        borderColor: palette.errorSoftStrong,
     },
     errorTextUI: {
-        color: '#E74C3C',
+        color: palette.error,
         marginLeft: 8,
         fontSize: 15,
         flex: 1,
     },
     forgotPasswordText: {
-        color: '#205EA6',
+        color: palette.brandOrange,
         textAlign: 'center',
         marginTop: 20,
         fontSize: 14,
@@ -572,11 +573,11 @@ const styles = StyleSheet.create({
         padding: 10,
     },
     footerText: {
-        color: '#7F8C8D',
+        color: palette.gray500,
         fontSize: 15,
     },
     registerText: {
-        color: '#205EA6',
+        color: palette.brandOrange,
         fontSize: 15,
         fontWeight: 'bold',
     },

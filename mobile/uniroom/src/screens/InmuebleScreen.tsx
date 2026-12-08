@@ -1,3 +1,4 @@
+import { palette } from '../theme/palette';
 // ─ Importes ─
 import { View, Text, TextInput, Image, StyleSheet, ScrollView, TouchableOpacity, Dimensions, Alert } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
@@ -238,7 +239,7 @@ const InmuebleScreen = ({ visible: propVisible, onClose: propOnClose, inmueble: 
                                     <Image source={item.src} style={[styles.miniatura, imagenActual === i && [styles.miniaturaActiva, { borderColor: colors.buttonMain }]]}/>
                                 ) : (
                                     <View style={[styles.miniatura, styles.miniaturaVideo, imagenActual === i && [styles.miniaturaActiva, { borderColor: colors.buttonMain }]]}>
-                                        <MaterialCommunityIcons name="play-circle" size={28} color="#fff"/>
+                                        <MaterialCommunityIcons name="play-circle" size={28} color={palette.white}/>
                                     </View>
                                 )}
                             </TouchableOpacity>
@@ -301,7 +302,7 @@ const InmuebleScreen = ({ visible: propVisible, onClose: propOnClose, inmueble: 
                     <SectionHeader title="Servicios incluidos" />
                     <View style={styles.tags}>
                         {inmueble.servicios?.map((s: any, i: number) => (
-                            <View key={i} style={[styles.tag, { backgroundColor: isDark ? colors.backgroundSecondary : "#EEF4FF" }]}>
+                            <View key={i} style={[styles.tag, { backgroundColor: isDark ? colors.backgroundSecondary : palette.infoSoft }]}>
                                 <Text style={[styles.tagTexto, { color: colors.buttonMain }]}>{typeof s === 'object' ? s.nombre : s}</Text>
                             </View>
                         ))}
@@ -313,8 +314,8 @@ const InmuebleScreen = ({ visible: propVisible, onClose: propOnClose, inmueble: 
                     <SectionHeader title="Reglas de la casa" />
                     <View style={styles.tags}>
                         {inmueble.restricciones?.map((r: any, i: number) => (
-                            <View key={i} style={[styles.tag, styles.tagRegla, { backgroundColor: isDark ? '#3a1a1a' : "#FFF0F0" }]}>
-                                <Text style={[styles.tagTexto, styles.tagTextoRegla, { color: "#b83e31" }]}>{typeof r === 'object' ? r.nombre : r}</Text>
+                            <View key={i} style={[styles.tag, styles.tagRegla, { backgroundColor: isDark ? palette.darkErrorSurfaceAlt : palette.errorSoft }]}>
+                                <Text style={[styles.tagTexto, styles.tagTextoRegla, { color: palette.error }]}>{typeof r === 'object' ? r.nombre : r}</Text>
                             </View>
                         ))}
                     </View>
@@ -322,11 +323,11 @@ const InmuebleScreen = ({ visible: propVisible, onClose: propOnClose, inmueble: 
                     <View style={[styles.divider, { backgroundColor: colors.border }]}/>
 
                     {/* Reseñas de usuarios */}
-                    <View style={[styles.comentarioEncabezado, { backgroundColor: isDark ? colors.backgroundSecondary : "#f0f5fc", borderLeftColor: colors.buttonMain }]}>
+                    <View style={[styles.comentarioEncabezado, { backgroundColor: isDark ? colors.backgroundSecondary : palette.gray100, borderLeftColor: colors.buttonMain }]}>
                         <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                            <MaterialCommunityIcons name="star" size={18} color="#f39c12" />
+                            <MaterialCommunityIcons name="star" size={18} color={palette.warningStrong} />
                             <View>
-                                <Text style={[styles.comentarioEncabezadoTexto, { color: isDark ? colors.textPrimary : "#0C447C" }]}>Reseñas del público</Text>
+                                <Text style={[styles.comentarioEncabezadoTexto, { color: isDark ? colors.textPrimary : palette.darkInfoSurface }]}>Reseñas del público</Text>
                                 <Text style={{ fontSize: 12, color: colors.buttonMain }}>{totalOpiniones} opiniones</Text>
                             </View>
                         </View>
@@ -368,7 +369,7 @@ const InmuebleScreen = ({ visible: propVisible, onClose: propOnClose, inmueble: 
                                         <Image source={studentPhoto} style={styles.comentarioAvatar}/>
                                     ) : (
                                         <View style={[styles.comentarioAvatar, { backgroundColor: colors.buttonMain, justifyContent: 'center', alignItems: 'center' }]}>
-                                            <Text style={{ color: '#fff', fontSize: 14, fontWeight: 'bold' }}>{studentName.charAt(0)}</Text>
+                                            <Text style={{ color: palette.white, fontSize: 14, fontWeight: 'bold' }}>{studentName.charAt(0)}</Text>
                                         </View>
                                     )}
                                     <View style={{flex: 1}}>
@@ -381,7 +382,7 @@ const InmuebleScreen = ({ visible: propVisible, onClose: propOnClose, inmueble: 
                                                             key={star}
                                                             name={star <= c.calificacion ? "star" : "star-outline"}
                                                             size={14}
-                                                            color="#f39c12"
+                                                            color={palette.warningStrong}
                                                         />
                                                     ))}
                                                 </View>
@@ -408,9 +409,9 @@ const InmuebleScreen = ({ visible: propVisible, onClose: propOnClose, inmueble: 
                 </View>
 
                 {yaEstáRentando ? (
-                    <View style={[styles.btnRentarDisabled, { backgroundColor: isDark ? colors.backgroundSecondary : "#EEF4FF" }]}>
-                        <MaterialCommunityIcons name="lock" size={18} color="#a0b9e9"/>
-                        <Text style={[styles.btnRentarDisabledTexto, { color: "#a0b9e9" }]}>Ya tienes una renta activa</Text>
+                    <View style={[styles.btnRentarDisabled, { backgroundColor: isDark ? colors.backgroundSecondary : palette.infoSoft }]}>
+                        <MaterialCommunityIcons name="lock" size={18} color={palette.gray400}/>
+                        <Text style={[styles.btnRentarDisabledTexto, { color: palette.gray400 }]}>Ya tienes una renta activa</Text>
                     </View>
                 ) : puedeRentar ? (
                     <AnimatedPressable
@@ -418,7 +419,7 @@ const InmuebleScreen = ({ visible: propVisible, onClose: propOnClose, inmueble: 
                         onPress={() => setModalRentarVisible(true)}
                         accessibilityLabel="Rentar inmueble"
                     >
-                        <MaterialCommunityIcons name="key" size={18} color="#fff"/>
+                        <MaterialCommunityIcons name="key" size={18} color={palette.white}/>
                         <Text style={styles.btnContactoTexto}>Rentar</Text>
                     </AnimatedPressable>
                 ) : esCitaCancelable ? (
@@ -426,22 +427,22 @@ const InmuebleScreen = ({ visible: propVisible, onClose: propOnClose, inmueble: 
                         style={[
                             styles.btnCancelarCita,
                             {
-                                backgroundColor: isDark ? "#3A2323" : "#FFF3F2",
-                                borderColor: isDark ? "#E74C3C" : "#F5B7B1",
+                                backgroundColor: isDark ? palette.darkErrorSurfaceAlt : palette.errorSoft,
+                                borderColor: isDark ? palette.error : palette.errorSoftStrong,
                             },
                         ]}
                         onPress={() => setModalCancelarCitaVisible(true)}
                         accessibilityLabel="Cita pendiente, cancelar solicitud"
                     >
-                        <MaterialCommunityIcons name="calendar-remove" size={18} color="#E74C3C"/>
+                        <MaterialCommunityIcons name="calendar-remove" size={18} color={palette.error}/>
                         <View>
                             <Text style={styles.btnCancelarCitaSub}>Cita pendiente</Text>
                             <Text style={styles.btnCancelarCitaTexto}>Cancelar solicitud</Text>
                         </View>
                     </AnimatedPressable>
                 ) : tieneCitaPendiente ? (
-                    <View style={[styles.btnRentarDisabled, { backgroundColor: isDark ? colors.backgroundSecondary : "#EEF4FF" }]}>
-                        <MaterialCommunityIcons name="clock-outline" size={18} color="#7F8C8D"/>
+                    <View style={[styles.btnRentarDisabled, { backgroundColor: isDark ? colors.backgroundSecondary : palette.infoSoft }]}>
+                        <MaterialCommunityIcons name="clock-outline" size={18} color={palette.gray500}/>
                         <Text style={[styles.btnRentarDisabledTexto, { color: colors.textSecondary }]}>{textoCitaPendiente}</Text>
                     </View>
                 ) : (
@@ -460,7 +461,7 @@ const InmuebleScreen = ({ visible: propVisible, onClose: propOnClose, inmueble: 
                             })
                         }}
                     >
-                        <MaterialCommunityIcons name="calendar" size={18} color="#fff"/>
+                        <MaterialCommunityIcons name="calendar" size={18} color={palette.white}/>
                         <Text style={styles.btnContactoTexto}>Agendar Cita</Text>
                     </AnimatedPressable>
                 )}
@@ -524,10 +525,10 @@ const styles = StyleSheet.create({
     container: { flex: 1 },
     galeriaContainer: { position: "relative" },
     imagenPrincipal: { width: SCREEN_WIDTH, height: SCREEN_HEIGHT * 0.38, resizeMode: "cover" },
-    btnCerrar: { position: "absolute", left: 16, borderRadius: 20, padding: 6, elevation: 5, zIndex: 10, shadowColor: "#000", shadowOpacity: 0.2, shadowRadius: 4 },
+    btnCerrar: { position: "absolute", left: 16, borderRadius: 20, padding: 6, elevation: 5, zIndex: 10, shadowColor: palette.black, shadowOpacity: 0.2, shadowRadius: 4 },
     miniaturas: { flexDirection: "row", gap: 8, padding: 12 },
     miniatura: { width: 60, height: 50, borderRadius: 8, opacity: 0.6 },
-    miniaturaVideo: { backgroundColor: "#1a1a2e", justifyContent: "center", alignItems: "center" },
+    miniaturaVideo: { backgroundColor: palette.brandNavy, justifyContent: "center", alignItems: "center" },
     miniaturaActiva: { opacity: 1, borderWidth: 2, borderRadius: 8 },
     info: { padding: 20 },
     titulo: { fontSize: 22, fontWeight: "800", marginBottom: 8 },
@@ -562,10 +563,10 @@ const styles = StyleSheet.create({
     footerPrecio: { fontSize: 20, fontWeight: "800" },
     footerMes: { fontSize: 12 },
     btnContacto: { flexDirection: "row", borderRadius: 24, paddingVertical: 12, paddingHorizontal: 24, alignItems: "center", gap: 8 },
-    btnContactoTexto: { color: "#fff", fontWeight: "700", fontSize: 15 },
+    btnContactoTexto: { color: palette.white, fontWeight: "700", fontSize: 15 },
     btnCancelarCita: { flexDirection: "row", borderRadius: 20, paddingVertical: 9, paddingHorizontal: 16, alignItems: "center", gap: 8, borderWidth: 1.2 },
-    btnCancelarCitaSub: { color: "#C0392B", fontSize: 10, fontWeight: "700", textTransform: "uppercase", letterSpacing: 0.4 },
-    btnCancelarCitaTexto: { color: "#E74C3C", fontWeight: "800", fontSize: 13.5 },
+    btnCancelarCitaSub: { color: palette.error, fontSize: 10, fontWeight: "700", textTransform: "uppercase", letterSpacing: 0.4 },
+    btnCancelarCitaTexto: { color: palette.error, fontWeight: "800", fontSize: 13.5 },
     btnRentarDisabled: { flexDirection: "row", borderRadius: 24, paddingVertical: 12, paddingHorizontal: 16, alignItems: "center", gap: 8 },
     btnRentarDisabledTexto: { fontWeight: "600", fontSize: 13 },
 })

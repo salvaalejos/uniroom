@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { View, ActivityIndicator, Text } from 'react-native'
+import { View, ActivityIndicator, Text, StyleSheet } from 'react-native'
 import AsyncStorage from '@react-native-async-storage/async-storage';
 // Importa tus pantallas
 import LoginScreen from './src/screens/LoginScreen';
@@ -17,16 +17,34 @@ import ResetPasswordScreen from './src/screens/ResetPasswordScreen';
 import { ThemeProvider, useTheme } from './src/context/ThemeContext';
 import { NotificationProvider } from './src/context/NotificationContext';
 import { AlertProvider } from './src/context/AlertContext';
-import { useFonts, Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, Inter_800ExtraBold } from '@expo-google-fonts/inter';
+import { useFonts, Poppins_400Regular, Poppins_500Medium, Poppins_600SemiBold, Poppins_700Bold } from '@expo-google-fonts/poppins';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 // Polyfill para fontFamily global (hack funcional en RN)
+const FONT_BY_WEIGHT: Record<string, string> = {
+    '100': 'Poppins_400Regular',
+    '200': 'Poppins_400Regular',
+    '300': 'Poppins_400Regular',
+    normal: 'Poppins_400Regular',
+    '400': 'Poppins_400Regular',
+    '500': 'Poppins_500Medium',
+    '600': 'Poppins_600SemiBold',
+    bold: 'Poppins_700Bold',
+    '700': 'Poppins_700Bold',
+    '800': 'Poppins_700Bold',
+    '900': 'Poppins_700Bold',
+};
+
 const oldTextRender = (Text as any).render;
 if (oldTextRender) {
     (Text as any).render = function (...args: any[]) {
         const origin = oldTextRender.call(this, ...args);
+        if (!origin) return origin;
+        const flatStyle = StyleSheet.flatten(origin.props?.style) || {};
+        const weight = String(flatStyle.fontWeight ?? '400');
+        const fontFamily = FONT_BY_WEIGHT[weight] ?? FONT_BY_WEIGHT['400'];
         return React.cloneElement(origin, {
-            style: [{ fontFamily: 'Inter_400Regular' }, origin.props.style],
+            style: [{ fontFamily }, origin.props?.style],
         });
     };
 }
@@ -146,11 +164,10 @@ function MainApp() {
 
 export default function App() {
     const [fontsLoaded] = useFonts({
-        Inter_400Regular,
-        Inter_500Medium,
-        Inter_600SemiBold,
-        Inter_700Bold,
-        Inter_800ExtraBold,
+        Poppins_400Regular,
+        Poppins_500Medium,
+        Poppins_600SemiBold,
+        Poppins_700Bold,
     });
 
     if (!fontsLoaded) {

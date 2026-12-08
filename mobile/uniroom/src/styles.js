@@ -1,7 +1,8 @@
 import { StyleSheet } from "react-native"
+import { palette } from "./theme/palette"
 
-export const bluePrimaryColor = "#DCEEFF"
-export const blueSecondColor = "#205EA6"
+export const bluePrimaryColor = palette.brandBeige
+export const blueSecondColor = palette.brandOrange
 export const blue = StyleSheet.create({
     navigation_menu_container: {
         flex: 1,
@@ -13,8 +14,8 @@ export const blue = StyleSheet.create({
         height: 50,
         borderRadius: 25,
         borderWidth: 6,
-        borderColor: "#DCEEFF",
-        backgroundColor: "#DCEEFF",
+        borderColor: palette.brandBeige,
+        backgroundColor: palette.brandBeige,
         justifyContent: "center",
         alignItems: "center"
     },
@@ -23,12 +24,12 @@ export const blue = StyleSheet.create({
         position: "absolute",
         left: 1,
         right: 1,
-        backgroundColor: "#DCEEFF"
+        backgroundColor: palette.brandBeige
     }
 })
 
-export const redPrimaryColor = "#FFD1D1"
-export const redSecondColor = "#F23535"
+export const redPrimaryColor = palette.brandLightOrange
+export const redSecondColor = palette.brandOrange
 export const red = StyleSheet.create({
     navigation_menu_container: {
         flex: 1,
@@ -40,8 +41,8 @@ export const red = StyleSheet.create({
         height: 50,
         borderRadius: 25,
         borderWidth: 6,
-        borderColor: redPrimaryColor,
-        backgroundColor: redPrimaryColor,
+        borderColor: palette.brandLightOrange,
+        backgroundColor: palette.brandLightOrange,
         justifyContent: "center",
         alignItems: "center"
     },
@@ -50,6 +51,6 @@ export const red = StyleSheet.create({
         position: "absolute",
         left: 1,
         right: 1,
-        backgroundColor: redPrimaryColor
+        backgroundColor: palette.brandLightOrange
     }
-}) 
+})

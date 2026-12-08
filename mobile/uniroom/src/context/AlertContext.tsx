@@ -1,3 +1,4 @@
+import { palette } from '../theme/palette';
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { Modal, View, Text, StyleSheet } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
@@ -103,7 +104,7 @@ export const AlertProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             case 'error':
                 return { name: 'alert-circle', color: colors.error };
             case 'warning':
-                return { name: 'alert', color: '#F39C12' };
+                return { name: 'alert', color: palette.warningStrong };
             default:
                 return { name: 'information', color: colors.buttonMain };
         }
@@ -151,7 +152,7 @@ export const AlertProvider: React.FC<{ children: React.ReactNode }> = ({ childre
                                     style={[
                                         styles.button,
                                         styles.cancelButton,
-                                        { backgroundColor: isDark ? colors.backgroundSecondary : '#EEF4FF' },
+                                        { backgroundColor: isDark ? colors.backgroundSecondary : palette.infoSoft },
                                     ]}
                                     accessibilityLabel={options.cancelText || 'Cancelar'}
                                     onPress={() => {
@@ -172,7 +173,7 @@ export const AlertProvider: React.FC<{ children: React.ReactNode }> = ({ childre
                                     hideAlert();
                                 }}
                             >
-                                <Text style={[styles.buttonText, { color: '#fff' }]}>
+                                <Text style={[styles.buttonText, { color: palette.white }]}>
                                     {options.confirmText || 'Aceptar'}
                                 </Text>
                             </AnimatedPressable>
@@ -195,7 +196,7 @@ export const useCustomAlert = () => {
 const styles = StyleSheet.create({
     overlay: {
         flex: 1,
-        backgroundColor: 'rgba(0,0,0,0.4)',
+        backgroundColor: palette.overlay,
         justifyContent: 'center',
         alignItems: 'center',
         padding: 24,
@@ -206,7 +207,7 @@ const styles = StyleSheet.create({
         borderRadius: 24,
         padding: 24,
         alignItems: 'center',
-        shadowColor: '#000',
+        shadowColor: palette.black,
         shadowOffset: { width: 0, height: 10 },
         shadowOpacity: 0.15,
         shadowRadius: 20,

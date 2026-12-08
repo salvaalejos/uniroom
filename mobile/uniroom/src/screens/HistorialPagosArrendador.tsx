@@ -1,8 +1,10 @@
+import { palette } from '../theme/palette';
 import React, { useState, useEffect } from 'react';
 import { View, Text, FlatList, StyleSheet, ActivityIndicator, TouchableOpacity } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { obtenerHistorialPagos } from '../services/api';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTheme } from '../context/ThemeContext';
 
 type Transaccion = {
   id_transaccion: number;
@@ -20,6 +22,7 @@ export default function HistorialPagosArrendador({ navigation }: any) {
   const [transacciones, setTransacciones] = useState<Transaccion[]>([]);
   const [loading, setLoading] = useState(true);
   const insets = useSafeAreaInsets();
+  const { colors } = useTheme();
 
   useEffect(() => {
     cargarHistorial();
@@ -38,9 +41,9 @@ export default function HistorialPagosArrendador({ navigation }: any) {
 
   const getStatusColor = (status: string) => {
     switch(status) {
-      case 'TRANSFERIDO': return '#27AE60';
-      case 'PENDIENTE': return '#F39C12';
-      default: return '#7F8C8D';
+      case 'TRANSFERIDO': return palette.success;
+      case 'PENDIENTE': return palette.warningStrong;
+      default: return palette.gray500;
     }
   };
 
@@ -50,9 +53,9 @@ export default function HistorialPagosArrendador({ navigation }: any) {
     <View style={[styles.container, { paddingTop: insets.top }]}>
       <View style={styles.header}>
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
-          <MaterialCommunityIcons name="arrow-left" size={24} color="#0F2C4F" />
+          <MaterialCommunityIcons name="arrow-left" size={24} color={colors.textPrimary} />
         </TouchableOpacity>
-        <Text style={styles.title}>Historial de Ingresos</Text>
+        <Text style={[styles.title, { color: colors.textPrimary }]}>Historial de Ingresos</Text>
       </View>
       
       <FlatList
@@ -71,13 +74,13 @@ export default function HistorialPagosArrendador({ navigation }: any) {
                 <Text style={styles.value}>{item.usuario?.nombre} {item.usuario?.apellidos}</Text>
               </View>
               <View style={styles.amountContainer}>
-                <Text style={styles.amount}>${(item.monto - (item.comision_plataforma || 0)).toLocaleString('es-MX')} MXN</Text>
+                <Text style={[styles.amount, { color: colors.success }]}>${(item.monto - (item.comision_plataforma || 0)).toLocaleString('es-MX')} MXN</Text>
               </View>
             </View>
             <View style={styles.cardFooter}>
               <View style={styles.statusBadge}>
                 <View style={[styles.statusDot, { backgroundColor: getStatusColor(item.estado_pago_arrendador) }]} />
-                <Text style={styles.statusText}>{item.estado_pago_arrendador}</Text>
+                <Text style={[styles.statusText, { color: colors.textPrimary }]}>{item.estado_pago_arrendador}</Text>
               </View>
               {item.comision_plataforma > 0 && (
                 <Text style={styles.feeText}>Comisión Uniroom: ${item.comision_plataforma.toFixed(2)}</Text>
@@ -92,23 +95,23 @@ export default function HistorialPagosArrendador({ navigation }: any) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f8f9fa' },
-  header: { flexDirection: 'row', alignItems: 'center', padding: 16, backgroundColor: '#fff', elevation: 2 },
+  container: { flex: 1 },
+  header: { flexDirection: 'row', alignItems: 'center', padding: 16, elevation: 2, borderBottomWidth: 1 },
   backBtn: { padding: 8, marginRight: 8 },
-  title: { fontSize: 22, fontWeight: 'bold', color: '#0F2C4F' },
-  card: { backgroundColor: '#fff', borderRadius: 12, padding: 16, marginBottom: 12, elevation: 2, shadowColor: '#000', shadowOpacity: 0.1, shadowRadius: 4, shadowOffset: { width: 0, height: 2 } },
+  title: { fontSize: 22, fontWeight: 'bold' },
+  card: { borderRadius: 12, padding: 16, marginBottom: 12, elevation: 2, shadowOpacity: 0.1, shadowRadius: 4, shadowOffset: { width: 0, height: 2 } },
   cardHeader: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 12 },
-  property: { fontSize: 16, fontWeight: 'bold', color: '#1A1A2E', flex: 1 },
-  date: { fontSize: 12, color: '#888' },
+  property: { fontSize: 16, fontWeight: 'bold', flex: 1 },
+  date: { fontSize: 12 },
   cardBody: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 12 },
-  label: { fontSize: 12, color: '#666' },
-  value: { fontSize: 14, fontWeight: '500', color: '#1A1A2E' },
+  label: { fontSize: 12 },
+  value: { fontSize: 14, fontWeight: '500' },
   amountContainer: { alignItems: 'flex-end' },
-  amount: { fontSize: 18, fontWeight: 'bold', color: '#27AE60' },
-  cardFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderTopWidth: 1, borderTopColor: '#F0F0F0', paddingTop: 12 },
-  statusBadge: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#F8F9FA', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 12 },
+  amount: { fontSize: 18, fontWeight: 'bold' },
+  cardFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderTopWidth: 1, paddingTop: 12 },
+  statusBadge: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 12 },
   statusDot: { width: 8, height: 8, borderRadius: 4, marginRight: 6 },
-  statusText: { fontSize: 12, fontWeight: '600', color: '#444' },
-  feeText: { fontSize: 12, color: '#888' },
-  empty: { textAlign: 'center', marginTop: 40, color: '#888', fontSize: 16 },
+  statusText: { fontSize: 12, fontWeight: '600' },
+  feeText: { fontSize: 12 },
+  empty: { textAlign: 'center', marginTop: 40, fontSize: 16 },
 });

@@ -1,3 +1,4 @@
+import { palette } from '../theme/palette';
 import { ScrollView, Text, View, StyleSheet, TextInput, Image, TouchableOpacity, Modal, Dimensions, Alert, ActivityIndicator, Platform, PanResponder, KeyboardAvoidingView } from 'react-native'
 import { useState, useRef, useEffect } from 'react'
 import * as ImagePicker from 'expo-image-picker'
@@ -531,11 +532,11 @@ const Lessor_Renthouse = () => {
                                 )}
                                 {media.tipo === "video" && (
                                     <View style={styles.videoIconOverlay}>
-                                        <MaterialCommunityIcons name="play-circle" size={28} color="#fff" />
+                                        <MaterialCommunityIcons name="play-circle" size={28} color={palette.white} />
                                     </View>
                                 )}
                                 <TouchableOpacity style={[styles.btnEliminarFoto, { backgroundColor: colors.background }]} onPress={() => eliminarMedia(i)}>
-                                    <MaterialCommunityIcons name="close-circle" size={22} color="#e74c3c" />
+                                    <MaterialCommunityIcons name="close-circle" size={22} color={palette.error} />
                                 </TouchableOpacity>
                             </View>
                         ))}
@@ -580,7 +581,7 @@ const Lessor_Renthouse = () => {
                                     key={tipo}
                                     style={[
                                       styles.chip, 
-                                      { backgroundColor: isDark ? colors.backgroundSecondary : "#EEF4FF" },
+                                      { backgroundColor: isDark ? colors.backgroundSecondary : palette.infoSoft },
                                       activo && [styles.chipActivo, { backgroundColor: colors.buttonMain }]
                                     ]}
                                     onPress={() => setForm(f => ({ ...f, tipoInmueble: tipo }))}
@@ -610,13 +611,13 @@ const Lessor_Renthouse = () => {
                             attributionEnabled={false}
                             onDidFinishLoadingMap={() => setMapaListo(true)}
                             onCameraChanged={(event) => {
-                                const coords = event.geometry?.coordinates || event.properties?.center;
+                                const coords = (event as any).geometry?.coordinates || (event as any).properties?.center;
                                 if (coords && !guardarMutation.isPending) {
                                     setMapaCoords({ latitude: coords[1], longitude: coords[0] });
                                 }
                             }}
                             onRegionDidChange={(event) => {
-                                const coords = event.geometry?.coordinates || event.properties?.center;
+                                const coords = (event as any).geometry?.coordinates || (event as any).properties?.center;
                                 if (coords && !guardarMutation.isPending) {
                                     setForm(f => ({ 
                                         ...f, 
@@ -629,7 +630,7 @@ const Lessor_Renthouse = () => {
                             <Mapbox.Camera ref={cameraRef} />
                         </Mapbox.MapView>
                         <View style={styles.marcadorCentroOverlay} pointerEvents="none">
-                            <MaterialCommunityIcons name="map-marker" size={42} color="#e74c3c" />
+                            <MaterialCommunityIcons name="map-marker" size={42} color={palette.error} />
                             <View style={styles.puntoReferencia} />
                         </View>
                         <TouchableOpacity
@@ -661,7 +662,6 @@ const Lessor_Renthouse = () => {
                 <View style={styles.seccion}>
                     <Text style={[styles.label, { color: colors.textPrimary }]}>Dirección textual <Text style={styles.requerido}>*</Text></Text>
                     <TextInput
-                        style={[styles.input, { backgroundColor: colors.cardBackground, borderColor: fieldErrors.titulo ? colors.error : colors.border, borderWidth: fieldErrors.titulo ? 1.5 : 1, color: colors.textPrimary }]}
                         style={[styles.input, { backgroundColor: colors.cardBackground, borderColor: fieldErrors.ubicacion ? colors.error : colors.border, borderWidth: fieldErrors.ubicacion ? 1.5 : 1, color: colors.textPrimary }]}
                         placeholder="Ej. Centro Histórico, Morelia"
                         placeholderTextColor={colors.textSecondary}
@@ -674,7 +674,6 @@ const Lessor_Renthouse = () => {
                 <View style={styles.seccion}>
                     <Text style={[styles.label, { color: colors.textPrimary }]}>Precio mensual (MXN) <Text style={styles.requerido}>*</Text></Text>
                     <TextInput
-                        style={[styles.input, { backgroundColor: colors.cardBackground, borderColor: fieldErrors.titulo ? colors.error : colors.border, borderWidth: fieldErrors.titulo ? 1.5 : 1, color: colors.textPrimary }]}
                         style={[styles.input, { backgroundColor: colors.cardBackground, borderColor: fieldErrors.precio ? colors.error : colors.border, borderWidth: fieldErrors.precio ? 1.5 : 1, color: colors.textPrimary }]}
                         placeholder="Ej. 3500"
                         placeholderTextColor={colors.textSecondary}
@@ -683,9 +682,6 @@ const Lessor_Renthouse = () => {
                         keyboardType="numeric"
                     />
                     {fieldErrors.precio ? <Text style={{ color: colors.error, fontSize: 12, marginTop: 4 }}>{fieldErrors.precio}</Text> : null}
-                    <View style={{ display: 'none' }}
-                        keyboardType="numeric"
-                    />
                 </View>
 
                 {/* Descripción */}
@@ -700,9 +696,6 @@ const Lessor_Renthouse = () => {
                         multiline
                     />
                     {fieldErrors.descripcion ? <Text style={{ color: colors.error, fontSize: 12, marginTop: 4 }}>{fieldErrors.descripcion}</Text> : null}
-                    <View style={{ display: 'none' }}
-                        multiline
-                    />
                 </View>
 
                 {/* Servicios */}
@@ -716,8 +709,8 @@ const Lessor_Renthouse = () => {
                                   key={s} 
                                   style={[
                                     styles.cardUI, 
-                                    { backgroundColor: isDark ? colors.backgroundSecondary : "#FFF", borderColor: colors.border },
-                                    activo && [styles.cardUIActivo, { borderColor: colors.buttonMain, backgroundColor: isDark ? colors.backgroundSecondary : '#EBF5FB' }]
+                                    { backgroundColor: isDark ? colors.backgroundSecondary : palette.white, borderColor: colors.border },
+                                    activo && [styles.cardUIActivo, { borderColor: colors.buttonMain, backgroundColor: isDark ? colors.backgroundSecondary : palette.infoSoft }]
                                   ]} 
                                   onPress={() => toggleItem("servicios", s)}
                                 >
@@ -740,13 +733,13 @@ const Lessor_Renthouse = () => {
                                   key={r} 
                                   style={[
                                     styles.cardUI, 
-                                    { backgroundColor: isDark ? '#2A1F1F' : "#FFF", borderColor: colors.border },
-                                    activo && [styles.cardUIActivo, { borderColor: '#E74C3C', backgroundColor: isDark ? '#3A1F1F' : '#FDEAEA' }]
+                                    { backgroundColor: isDark ? palette.darkErrorSurfaceElevated : palette.white, borderColor: colors.border },
+                                    activo && [styles.cardUIActivo, { borderColor: palette.error, backgroundColor: isDark ? palette.darkErrorSurface : palette.errorSoft }]
                                   ]} 
                                   onPress={() => toggleItem("reglas", r)}
                                 >
-                                    <MaterialCommunityIcons name={REGLAS_ICONS[r] || "cancel"} size={32} color={activo ? '#E74C3C' : colors.textSecondary} />
-                                    <Text style={[styles.cardUITexto, { color: colors.textSecondary }, activo && { color: '#E74C3C' }]}>{r}</Text>
+                                    <MaterialCommunityIcons name={REGLAS_ICONS[r] || "cancel"} size={32} color={activo ? palette.error : colors.textSecondary} />
+                                    <Text style={[styles.cardUITexto, { color: colors.textSecondary }, activo && { color: palette.error }]}>{r}</Text>
                                 </TouchableOpacity>
                             )
                         })}
@@ -762,7 +755,7 @@ const Lessor_Renthouse = () => {
                                 <View style={styles.cuartoHeader}>
                                     <Text style={[styles.cuartoTitulo, { color: colors.textPrimary }]}>{cuarto.nombre}</Text>
                                     <TouchableOpacity onPress={() => eliminarCuarto(idx)}>
-                                        <MaterialCommunityIcons name="close-circle" size={22} color="#e74c3c" />
+                                        <MaterialCommunityIcons name="close-circle" size={22} color={palette.error} />
                                     </TouchableOpacity>
                                 </View>
                                 <TextInput style={[styles.inputSmall, { backgroundColor: colors.backgroundSecondary, borderColor: colors.border, color: colors.textPrimary }]} placeholder="Nombre" placeholderTextColor={colors.textSecondary} value={cuarto.nombre} onChangeText={v => actualizarCuarto(idx, "nombre", v)} />
@@ -790,15 +783,15 @@ const Lessor_Renthouse = () => {
                                     key={dia} 
                                     style={[
                                         styles.diaChip, 
-                                        { backgroundColor: isDark ? colors.backgroundSecondary : "#F0F4F8" },
+                                        { backgroundColor: isDark ? colors.backgroundSecondary : palette.gray100 },
                                         seleccionado && [styles.diaChipActivo, { backgroundColor: colors.buttonMain }]
                                     ]}
                                     onPress={() => agregarFechaVisita(dia)}
                                 >
                                     <Text style={[
                                         styles.diaChipTexto, 
-                                        { color: isDark ? colors.textPrimary : "#555" }, 
-                                        seleccionado && { color: "#FFF" }
+                                        { color: isDark ? colors.textPrimary : palette.gray600 }, 
+                                        seleccionado && { color: palette.white }
                                     ]}>{dia.substring(0, 3)}</Text>
                                 </TouchableOpacity>
                             )
@@ -813,7 +806,7 @@ const Lessor_Renthouse = () => {
                                     <View style={styles.fechaCardHeaderIzq}>
                                         <MaterialCommunityIcons name="calendar-week" size={18} color={colors.buttonMain} />
                                         <Text style={[styles.fechaCardTexto, { color: colors.textPrimary }]}>{horario.fecha}</Text>
-                                        <View style={[styles.fechaCardBadge, { backgroundColor: isDark ? colors.backgroundSecondary : "#EEF4FF" }]}><Text style={[styles.fechaCardBadgeTexto, { color: colors.buttonMain }]}>{horario.horas.length} h</Text></View>
+                                        <View style={[styles.fechaCardBadge, { backgroundColor: isDark ? colors.backgroundSecondary : palette.infoSoft }]}><Text style={[styles.fechaCardBadgeTexto, { color: colors.buttonMain }]}>{horario.horas.length} h</Text></View>
                                     </View>
                                     <MaterialCommunityIcons name={fechaActivaVisita === horario.fecha ? "chevron-up" : "chevron-down"} size={22} color={colors.textSecondary} />
                                 </TouchableOpacity>
@@ -837,7 +830,7 @@ const Lessor_Renthouse = () => {
                                                         <Text style={[
                                                             styles.horaPredefinidaTexto,
                                                             { color: colors.textPrimary },
-                                                            activo && { color: "#FFF" }
+                                                            activo && { color: palette.white }
                                                         ]}>{hora}</Text>
                                                     </TouchableOpacity>
                                                 )
@@ -857,7 +850,7 @@ const Lessor_Renthouse = () => {
                                                 <Text style={[styles.hint, { marginBottom: 8 }]}>Horas personalizadas:</Text>
                                                 <View style={styles.horasChips}>
                                                     {horario.horas.filter(h => !HORAS_PREDEFINIDAS.includes(h)).map(hora => (
-                                                        <View key={hora} style={[styles.horaChipArrendador, { backgroundColor: isDark ? colors.backgroundSecondary : "#EEF4FF" }]}>
+                                                        <View key={hora} style={[styles.horaChipArrendador, { backgroundColor: isDark ? colors.backgroundSecondary : palette.infoSoft }]}>
                                                             <Text style={[styles.horaChipTexto, { color: colors.buttonMain }]}>{hora}</Text>
                                                             <TouchableOpacity onPress={() => eliminarHora(horario.fecha, hora)}><MaterialCommunityIcons name="close" size={14} color={colors.buttonMain} /></TouchableOpacity>
                                                         </View>
@@ -874,7 +867,7 @@ const Lessor_Renthouse = () => {
 
                 {/* Botón Vista Previa */}
                 <TouchableOpacity style={[styles.btnPrevia, { backgroundColor: colors.buttonMain }, !formularioValido() && styles.btnDesactivado]} onPress={() => formularioValido() && setPrevisualizando(true)}>
-                    <MaterialCommunityIcons name="eye" size={20} color="#fff" />
+                    <MaterialCommunityIcons name="eye" size={20} color={palette.white} />
                     <Text style={styles.btnPreviaTexto}>Vista previa</Text>
                 </TouchableOpacity>
 
@@ -909,7 +902,7 @@ const Lessor_Renthouse = () => {
                         <Text style={[styles.previaPrecio, { color: colors.buttonMain }]}>${parseInt(form.precio || "0").toLocaleString('es-MX')} / mes</Text>
                         <Text style={[styles.previaDescripcion, { color: colors.textSecondary }]}>{form.descripcion}</Text>
                         <TouchableOpacity style={styles.btnPublicar} onPress={publicar}>
-                            <MaterialCommunityIcons name="check-circle" size={20} color="#fff" />
+                            <MaterialCommunityIcons name="check-circle" size={20} color={palette.white} />
                             <Text style={styles.btnPublicarTexto}>{esEdicion ? "Guardar cambios" : "Enviar para revisión"}</Text>
                         </TouchableOpacity>
                     </View>
@@ -928,15 +921,15 @@ const styles = StyleSheet.create({
     subtituloHead: { fontSize: 13, marginHorizontal: 20, marginTop: 4 },
     seccion: { marginHorizontal: 20, marginTop: 24 },
     label: { fontSize: 15, fontWeight: "700", marginBottom: 8 },
-    requerido: { color: "#e74c3c" },
-    hint: { fontSize: 12, color: "#aaa", marginBottom: 12 },
+    requerido: { color: palette.error },
+    hint: { fontSize: 12, color: palette.gray400, marginBottom: 12 },
     input: { borderRadius: 12, padding: 14, fontSize: 14, borderWidth: 1 },
     inputMultiline: { height: 110, textAlignVertical: "top" },
     inputSmall: { borderRadius: 10, padding: 10, fontSize: 13, borderWidth: 1, marginBottom: 8 },
     fotosGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
     fotoContainer: { position: "relative" },
     foto: { width: (SCREEN_WIDTH - 60) / 3, height: (SCREEN_WIDTH - 60) / 3, borderRadius: 10 },
-    videoIconOverlay: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, justifyContent: "center", alignItems: "center", backgroundColor: "rgba(0,0,0,0.2)", borderRadius: 10 },
+    videoIconOverlay: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, justifyContent: "center", alignItems: "center", backgroundColor: palette.overlaySoft, borderRadius: 10 },
     btnEliminarFoto: { position: "absolute", top: -6, right: -6, borderRadius: 12 },
     btnAgregarFoto: { width: (SCREEN_WIDTH - 60) / 3, height: (SCREEN_WIDTH - 60) / 3, borderRadius: 10, borderWidth: 2, borderStyle: "dashed", justifyContent: "center", alignItems: "center" },
     btnAgregarFotoTexto: { fontSize: 11, fontWeight: "600", marginTop: 4 },
@@ -945,33 +938,15 @@ const styles = StyleSheet.create({
     chipActivo: { },
     chipTextoServicio: { fontSize: 13, fontWeight: "600" },
     chipTextoRegla: { fontSize: 13, fontWeight: "600" },
-    chipTextoActivo: { color: "#fff" },
+    chipTextoActivo: { color: palette.white },
     chipRegla: { },
     chipReglaActivo: { },
-    chipTextoReglaActivo: { color: "#fff" },
-    cuartoCard: { borderRadius: 14, padding: 12, marginBottom: 12, borderWidth: 1 },
-    cuartoHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 8 },
-    cuartoTitulo: { fontSize: 16, fontWeight: "700" },
-    btnAgregarCuarto: { flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 10, justifyContent: "center", borderWidth: 1, borderStyle: "dashed", borderRadius: 12 },
-    btnAgregarCuartoTexto: { fontWeight: "600" },
-    btnPrevia: { flexDirection: "row", borderRadius: 24, paddingVertical: 14, alignItems: "center", justifyContent: "center", gap: 8, marginHorizontal: 20, marginTop: 32 },
-    btnDesactivado: { opacity: 0.4 },
-    btnPreviaTexto: { color: "#fff", fontWeight: "700", fontSize: 16 },
-    modalContainer: { flex: 1 },
-    modalHeader: { flexDirection: "row", alignItems: "center", padding: 16, gap: 12 },
-    modalTitulo: { fontSize: 18, fontWeight: "800", flex: 1 },
-    previaImagen: { width: SCREEN_WIDTH, height: 260, resizeMode: "cover" },
-    previaInfo: { padding: 20, gap: 12 },
-    previaTitulo: { fontSize: 22, fontWeight: "800" },
-    previaPrecio: { fontSize: 22, fontWeight: "800" },
-    previaDescripcion: { fontSize: 14, lineHeight: 20 },
-    btnPublicar: { flexDirection: "row", backgroundColor: "#5db682", borderRadius: 10, paddingVertical: 14, alignItems: "center", justifyContent: "center", gap: 8, marginTop: 20 },
-    btnPublicarTexto: { color: "#fff", fontWeight: "700", fontSize: 16 },
+    chipTextoReglaActivo: { color: palette.white },
     mapaContainerReal: { height: 200, marginHorizontal: 0, borderRadius: 12, overflow: "hidden", borderWidth: 1, position: "relative" },
     mapaReal: { flex: 1 },
     marcadorCentroOverlay: { position: "absolute", top: "50%", left: "50%", marginTop: -42, marginLeft: -21, alignItems: "center" },
-    puntoReferencia: { width: 6, height: 6, backgroundColor: "#000", borderRadius: 3, marginTop: -6 },
-    botonCentrar: { position: "absolute", bottom: 10, right: 10, width: 36, height: 36, borderRadius: 18, justifyContent: "center", alignItems: "center", elevation: 2, shadowColor: "#000", shadowOpacity: 0.1, shadowRadius: 4 },
+    puntoReferencia: { width: 6, height: 6, backgroundColor: palette.black, borderRadius: 3, marginTop: -6 },
+    botonCentrar: { position: "absolute", bottom: 10, right: 10, width: 36, height: 36, borderRadius: 18, justifyContent: "center", alignItems: "center", elevation: 2, shadowColor: palette.black, shadowOpacity: 0.1, shadowRadius: 4 },
     mapaCoordsRow: { flexDirection: "row", alignItems: "center", gap: 6, padding: 10, borderBottomLeftRadius: 12, borderBottomRightRadius: 12, borderWidth: 1, borderTopWidth: 0 },
     mapaCoordsTexto: { fontSize: 12, fontWeight: "500" },
     btnAbrirCalendario: { flexDirection: "row", alignItems: "center", gap: 8, padding: 12, borderRadius: 12, borderWidth: 1, borderStyle: "dashed", justifyContent: "center" },
@@ -992,14 +967,14 @@ const styles = StyleSheet.create({
     horaInput: { flex: 1, borderRadius: 8, padding: 10, borderWidth: 1, fontSize: 14 },
     horaInputBtn: { padding: 10, borderRadius: 8 },
     btnPrevia: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, marginHorizontal: 20, marginVertical: 30, padding: 16, borderRadius: 14 },
-    btnPreviaTexto: { color: "#fff", fontSize: 16, fontWeight: "700" },
+    btnPreviaTexto: { color: palette.white, fontSize: 16, fontWeight: "700" },
     btnDesactivado: { opacity: 0.5 },
-    modalOverlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "center", padding: 20 },
+    modalOverlay: { flex: 1, backgroundColor: palette.overlay, justifyContent: "center", padding: 20 },
     modalFechasContainer: { borderRadius: 16, padding: 20 },
     modalFechasHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 12 },
     modalFechasTitulo: { fontSize: 18, fontWeight: "700" },
     modalFechasBtnListo: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 8 },
-    modalFechasBtnListoTexto: { color: "#fff", fontWeight: "700" },
+    modalFechasBtnListoTexto: { color: palette.white, fontWeight: "700" },
     modalContainer: { flex: 1 },
     modalHeader: { flexDirection: "row", alignItems: "center", padding: 20, gap: 12 },
     modalTitulo: { fontSize: 20, fontWeight: "700" },
@@ -1008,9 +983,9 @@ const styles = StyleSheet.create({
     previaTitulo: { fontSize: 24, fontWeight: "800", marginBottom: 8 },
     previaPrecio: { fontSize: 20, fontWeight: "700", marginBottom: 16 },
     previaDescripcion: { fontSize: 15, lineHeight: 22, marginBottom: 24 },
-    btnPublicar: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, backgroundColor: "#27AE60", padding: 16, borderRadius: 14 },
-    btnPublicarTexto: { color: "#fff", fontSize: 16, fontWeight: "700" },
-    btnVolver: { position: "absolute", left: 16, width: 44, height: 44, borderRadius: 22, justifyContent: "center", alignItems: "center", zIndex: 10, shadowColor: "#000", shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.1, shadowRadius: 4, elevation: 4 },
+    btnPublicar: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, backgroundColor: palette.success, padding: 16, borderRadius: 14 },
+    btnPublicarTexto: { color: palette.white, fontSize: 16, fontWeight: "700" },
+    btnVolver: { position: "absolute", left: 16, width: 44, height: 44, borderRadius: 22, justifyContent: "center", alignItems: "center", zIndex: 10, shadowColor: palette.black, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.1, shadowRadius: 4, elevation: 4 },
     cuartoCard: { borderRadius: 12, borderWidth: 1, padding: 14, marginBottom: 12 },
     cuartoHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 10 },
     cuartoTitulo: { fontSize: 15, fontWeight: "700" },
@@ -1030,5 +1005,5 @@ const styles = StyleSheet.create({
     btnHoraPersonalizada: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, paddingVertical: 12, borderRadius: 8, borderWidth: 1, borderStyle: "dashed", marginBottom: 12 },
     btnHoraPersonalizadaTexto: { fontSize: 13, fontWeight: "700" },
     horasExtrasContainer: { marginTop: 4 },
-    modalFechasHint: { fontSize: 13, color: "#666" },
+    modalFechasHint: { fontSize: 13, color: palette.gray600 },
 })

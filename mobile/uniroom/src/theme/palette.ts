@@ -1,0 +1,70 @@
+import { brandTokens } from '../ui/tokens';
+
+export const palette = {
+    brandOrange: brandTokens.orange,
+    brandNavy: brandTokens.navy,
+    brandLightOrange: brandTokens.lightOrange,
+    brandBeige: brandTokens.beige,
+    white: brandTokens.white,
+    black: brandTokens.navy,
+    transparent: 'transparent',
+
+    gray50: '#FAF6F2',
+    gray100: '#F5EFEB',
+    gray200: '#EADFD5',
+    gray300: '#D5C9BF',
+    gray400: '#AAB4BE',
+    gray500: '#7F8C8D',
+    gray600: '#5C6B7A',
+    gray700: '#444A50',
+    gray800: '#2C3D4F',
+    gray900: '#1A2530',
+
+    orangeSoft: '#FFE9DE',
+    blueSoft: '#EAF4FB',
+
+    error: '#C0392B',
+    errorStrong: '#DC2F02',
+    errorSoft: '#FDEDEC',
+    errorSoftStrong: '#FADBD8',
+
+    warning: '#B9770E',
+    warningStrong: '#F39C12',
+    warningSoft: '#FFF3E0',
+    gold: '#F1C40F',
+
+    success: '#2B9348',
+    successBright: '#4CAF50',
+    successSoft: '#E8F5E9',
+
+    info: '#1F6FA6',
+    infoSoft: '#EAF4FB',
+
+    overlay: 'rgba(26,37,48,0.55)',
+    overlayStrong: 'rgba(10,16,24,0.95)',
+    overlaySoft: 'rgba(26,37,48,0.2)',
+    overlayHairline: 'rgba(26,37,48,0.04)',
+    orangeTint: 'rgba(252,93,31,0.05)',
+    shadow: '#1A2530',
+    shadowSoft: 'rgba(26,37,48,0.12)',
+    whiteSoft: 'rgba(255,255,255,0.2)',
+    whiteSoftStrong: 'rgba(255,255,255,0.25)',
+    whiteOverlay: 'rgba(255,255,255,0.6)',
+    whiteHigh: 'rgba(255,255,255,0.8)',
+    whiteFull: 'rgba(255,255,255,1)',
+
+    darkErrorSurface: '#3A1F1F',
+    darkErrorSurfaceAlt: '#3A2323',
+    darkErrorSurfaceElevated: '#2A1F1F',
+    darkErrorBorder: '#5A1A1A',
+    darkErrorText: '#FF8A80',
+    darkSuccessSurface: '#1A3A2A',
+    darkSuccessBorder: '#1A5A2A',
+    darkWarningSurface: '#3A301A',
+    darkInfoSurface: '#0C447C',
+
+    visa: '#1A1F71',
+    mastercard: '#222222',
+    amex: '#002663',
+    mercadoPago: '#009EE3',
+} as const;

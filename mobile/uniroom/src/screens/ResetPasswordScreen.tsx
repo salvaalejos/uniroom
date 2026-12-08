@@ -1,3 +1,4 @@
+import { palette } from '../theme/palette';
 import React, { useState, useRef, useMemo } from 'react';
 import {
     ActivityIndicator,
@@ -128,9 +129,9 @@ export default function ResetPasswordScreen({ navigation, route }: any) {
             <Ionicons
                 name={passed ? "checkmark-circle" : "ellipse-outline"}
                 size={15}
-                color={passed ? "#27AE60" : colors.textSecondary}
+                color={passed ? palette.success : colors.textSecondary}
             />
-            <Text style={[styles.checkItemText, { color: passed ? "#27AE60" : colors.textSecondary }]}>
+            <Text style={[styles.checkItemText, { color: passed ? palette.success : colors.textSecondary }]}>
                 {label}
             </Text>
         </View>
@@ -143,7 +144,7 @@ export default function ResetPasswordScreen({ navigation, route }: any) {
         >
             <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
                 <View style={styles.header}>
-                    <View style={[styles.iconContainer, { backgroundColor: isDark ? colors.cardBackground : '#EEF2FF' }]}>
+                    <View style={[styles.iconContainer, { backgroundColor: isDark ? colors.cardBackground : palette.infoSoft }]}>
                         <Ionicons name="lock-closed-outline" size={48} color={colors.accent} />
                     </View>
                     <Text style={[styles.title, { color: colors.textPrimary }]}>Nueva contraseña</Text>
@@ -158,11 +159,11 @@ export default function ResetPasswordScreen({ navigation, route }: any) {
                         {Array.from({ length: OTP_LENGTH }).map((_, index) => (
                             <TextInput
                                 key={index}
-                                ref={(ref) => (inputRefs.current[index] = ref)}
+                                ref={(ref) => { inputRefs.current[index] = ref; }}
                                 style={[
                                     styles.otpInput,
                                     { backgroundColor: colors.cardBackground, borderColor: colors.border, color: colors.textPrimary },
-                                    otp[index] && [styles.otpInputFilled, { borderColor: colors.accent, backgroundColor: isDark ? colors.backgroundSecondary : '#EEF2FF' }],
+                                    otp[index] && [styles.otpInputFilled, { borderColor: colors.accent, backgroundColor: isDark ? colors.backgroundSecondary : palette.infoSoft }],
                                     fieldErrors.otp && [styles.otpInputError, { borderColor: colors.error, backgroundColor: colors.errorBackground }],
                                 ]}
                                 keyboardType="number-pad"
@@ -338,8 +339,8 @@ export default function ResetPasswordScreen({ navigation, route }: any) {
             >
                 <View style={styles.modalOverlay}>
                     <View style={[styles.modalContent, { backgroundColor: colors.cardBackground }]}>
-                        <View style={[styles.modalIconContainer, { backgroundColor: '#EEF2FF' }]}>
-                            <Ionicons name="checkmark-circle" size={60} color="#4CAF50" />
+                        <View style={[styles.modalIconContainer, { backgroundColor: colors.iconBackground }]}>
+                            <Ionicons name="checkmark-circle" size={60} color={palette.successBright} />
                         </View>
                         <Text style={[styles.modalTitle, { color: colors.textPrimary }]}>¡Contraseña Actualizada!</Text>
                         <Text style={[styles.modalText, { color: colors.textSecondary }]}>
@@ -503,7 +504,7 @@ const styles = StyleSheet.create({
     },
     modalOverlay: {
         flex: 1,
-        backgroundColor: 'rgba(0, 0, 0, 0.5)',
+        backgroundColor: palette.overlay,
         justifyContent: 'center',
         alignItems: 'center',
         padding: 24,
@@ -514,7 +515,7 @@ const styles = StyleSheet.create({
         padding: 32,
         alignItems: 'center',
         elevation: 5,
-        shadowColor: '#000',
+        shadowColor: palette.black,
         shadowOffset: { width: 0, height: 2 },
         shadowOpacity: 0.25,
         shadowRadius: 3.84,

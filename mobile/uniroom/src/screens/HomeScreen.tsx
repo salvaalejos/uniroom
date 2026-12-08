@@ -1,3 +1,4 @@
+import { palette } from '../theme/palette';
 import { View, Text, Image, TouchableOpacity, StyleSheet, ScrollView, Modal, Dimensions, ActivityIndicator, TextInput } from "react-native"
 import { useState, useRef, useEffect, useCallback } from "react"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
@@ -174,7 +175,7 @@ const HomeScreen = ({ navigation, route }: { navigation?: any; route?: any }) =>
     if (cargando) {
         return (
             <View style={[styles.container, { paddingTop: insets.top, justifyContent: "center", alignItems: "center", backgroundColor: colors.background }]}>
-                <ActivityIndicator size="large" color={colors.buttonMain || "#205EA6"} />
+                <ActivityIndicator size="large" color={colors.buttonMain || palette.brandOrange} />
             </View>
         )
     }
@@ -184,7 +185,7 @@ const HomeScreen = ({ navigation, route }: { navigation?: any; route?: any }) =>
         return (
             <View style={[styles.container, { paddingTop: insets.top, backgroundColor: colors.background }]}>
                 <FadeInView delay={30} translateY={16} scaleFrom={0.96} style={styles.sinRentaContainer}>
-                    <MaterialCommunityIcons name="home-outline" size={80} color={isDark ? "#30475e" : "#a0b9e9"} />
+                    <MaterialCommunityIcons name="home-outline" size={80} color={isDark ? palette.gray700 : palette.gray400} />
                     <Text style={[styles.sinRentaTitulo, { color: colors.textPrimary }]} accessibilityRole="header">No tienes una renta activa</Text>
                     <Text style={[styles.sinRentaSub, { color: colors.textSecondary }]}>Explora el mapa para encontrar tu próximo hogar</Text>
                     <AnimatedPressable
@@ -192,7 +193,7 @@ const HomeScreen = ({ navigation, route }: { navigation?: any; route?: any }) =>
                         onPress={() => navigation?.navigate?.("Navigator", { screen: "Inmuebles" })}
                         accessibilityLabel="Explorar inmuebles en el mapa"
                     >
-                        <MaterialCommunityIcons name="map-search" size={20} color="#fff" />
+                        <MaterialCommunityIcons name="map-search" size={20} color={palette.white} />
                         <Text style={styles.btnExplorarTexto}>Explorar inmuebles</Text>
                     </AnimatedPressable>
                 </FadeInView>
@@ -231,7 +232,7 @@ const HomeScreen = ({ navigation, route }: { navigation?: any; route?: any }) =>
                                     accessibilityRole="button"
                                     accessibilityLabel="Opciones de contrato de renta"
                                 >
-                                    <MaterialCommunityIcons name="dots-vertical" size={25} color="rgba(255,255,255,1)" />
+                                    <MaterialCommunityIcons name="dots-vertical" size={25} color={palette.whiteFull} />
                                 </TouchableOpacity>
                             </View>
                         </View>
@@ -253,7 +254,7 @@ const HomeScreen = ({ navigation, route }: { navigation?: any; route?: any }) =>
                                     setModalCancelarVisible(true)
                                 }}
                             >
-                                <MaterialCommunityIcons name="delete-outline" size={15} color="#A32D2D" />
+                                <MaterialCommunityIcons name="delete-outline" size={15} color={palette.error} />
                                 <Text style={styles.menuItemTxt}>Cancelar contrato de renta</Text>
                             </TouchableOpacity>
                         </FadeInView>
@@ -270,7 +271,7 @@ const HomeScreen = ({ navigation, route }: { navigation?: any; route?: any }) =>
                                         <Image source={getMediaUri(item.src)} style={styles.imgMiniatura} />
                                     ) : (
                                         <View style={[styles.imgMiniatura, styles.imgSmVideo]}>
-                                            <MaterialCommunityIcons name="play-circle" size={22} color="#fff" />
+                                            <MaterialCommunityIcons name="play-circle" size={22} color={palette.white} />
                                         </View>
                                     )}
                                 </AnimatedPressable>
@@ -285,7 +286,7 @@ const HomeScreen = ({ navigation, route }: { navigation?: any; route?: any }) =>
                             <View style={styles.tlItem}>
                                 <View style={styles.tlLeft}>
                                     <View style={[styles.tlDot, { backgroundColor: colors.buttonMain }]} />
-                                    <View style={[styles.tlLinea, { backgroundColor: isDark ? colors.border : "#a0b9e9" }]} />
+                                    <View style={[styles.tlLinea, { backgroundColor: isDark ? colors.border : palette.gray400 }]} />
                                 </View>
                                 <View style={styles.tlContent}>
                                     <Text style={[styles.tlLbl, { color: colors.textSecondary }]}>Inicio</Text>
@@ -299,9 +300,9 @@ const HomeScreen = ({ navigation, route }: { navigation?: any; route?: any }) =>
                                 <View style={styles.tlContent}>
                                     <Text style={[styles.tlLbl, { color: colors.textSecondary }]}>Fin</Text>
                                     <Text style={[styles.tlVal, { color: colors.textPrimary }]}>{rentaActual.fecha_fin_str}</Text>
-                                    <View style={[styles.tlPill, { backgroundColor: isDark ? colors.backgroundSecondary : '#EEF4FF' }]}>
-                                        <MaterialCommunityIcons name="clock-outline" size={11} color={colors.buttonMain || "#205EA6"} />
-                                        <Text style={[styles.tlPillTxt, { color: colors.buttonMain || "#205EA6" }]}>{rentaActual.dias_restantes} días restantes</Text>
+                                    <View style={[styles.tlPill, { backgroundColor: isDark ? colors.backgroundSecondary : palette.infoSoft }]}>
+                                        <MaterialCommunityIcons name="clock-outline" size={11} color={colors.buttonMain || palette.brandOrange} />
+                                        <Text style={[styles.tlPillTxt, { color: colors.buttonMain || palette.brandOrange }]}>{rentaActual.dias_restantes} días restantes</Text>
                                     </View>
                                 </View>
                             </View>
@@ -329,7 +330,7 @@ const HomeScreen = ({ navigation, route }: { navigation?: any; route?: any }) =>
                         </View>
                         <View style={{ flex: 1, alignItems: "flex-end" }}>
                             <SectionHeader title="Contactar:" isUppercase={true} style={{ marginBottom: 4 }} />
-                            <Text style={[styles.contactarVal, { color: colors.buttonMain || "#205EA6" }]}>{rentaActual.arrendador.numero_contacto || "Sin teléfono"}</Text>
+                            <Text style={[styles.contactarVal, { color: colors.buttonMain || palette.brandOrange }]}>{rentaActual.arrendador.numero_contacto || "Sin teléfono"}</Text>
                         </View>
                     </FadeInView>
 
@@ -339,8 +340,8 @@ const HomeScreen = ({ navigation, route }: { navigation?: any; route?: any }) =>
                             <SectionHeader title="Servicios incluidos" isUppercase={true} />
                             <View style={styles.chips}>
                                 {rentaActual.servicios.map((s: any, i: number) => (
-                                    <View key={i} style={[styles.chip, { backgroundColor: isDark ? colors.backgroundSecondary : '#EEF4FF' }]}>
-                                        <Text style={[styles.chipTxt, { color: colors.buttonMain || "#205EA6" }]}>{typeof s === "object" ? s.nombre : s}</Text>
+                                    <View key={i} style={[styles.chip, { backgroundColor: isDark ? colors.backgroundSecondary : palette.infoSoft }]}>
+                                        <Text style={[styles.chipTxt, { color: colors.buttonMain || palette.brandOrange }]}>{typeof s === "object" ? s.nombre : s}</Text>
                                     </View>
                                 ))}
                             </View>
@@ -353,8 +354,8 @@ const HomeScreen = ({ navigation, route }: { navigation?: any; route?: any }) =>
                             <SectionHeader title="Reglas de la vivienda" isUppercase={true} />
                             <View style={styles.chips}>
                                 {rentaActual.restricciones.map((r: any, i: number) => (
-                                    <View key={i} style={[styles.chip, styles.chipRegla, { backgroundColor: isDark ? '#3a1a1a' : "#FFF0F0" }]}>
-                                        <Text style={[styles.chipTxt, styles.chipTxtRegla, { color: "#b83e31" }]}>{typeof r === "object" ? r.nombre : r}</Text>
+                                    <View key={i} style={[styles.chip, styles.chipRegla, { backgroundColor: isDark ? palette.darkErrorSurfaceAlt : palette.errorSoft }]}>
+                                        <Text style={[styles.chipTxt, styles.chipTxtRegla, { color: palette.error }]}>{typeof r === "object" ? r.nombre : r}</Text>
                                     </View>
                                 ))}
                             </View>
@@ -365,14 +366,14 @@ const HomeScreen = ({ navigation, route }: { navigation?: any; route?: any }) =>
 
             {/* Galeria modal */}
             <Modal visible={galeriaVisible} transparent animationType="fade">
-                <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.95)", justifyContent: "center" }}>
+                <View style={{ flex: 1, backgroundColor: palette.overlayStrong, justifyContent: "center" }}>
                     <TouchableOpacity
                         onPress={() => setGaleriaVisible(false)}
                         style={{ position: "absolute", top: insets.top + 16, right: 16, zIndex: 10 }}
                     >
-                        <MaterialCommunityIcons name="close" size={28} color="#fff" />
+                        <MaterialCommunityIcons name="close" size={28} color={palette.white} />
                     </TouchableOpacity>
-                    <Text style={{ color: "rgba(255,255,255,0.6)", textAlign: "center",
+                    <Text style={{ color: palette.whiteOverlay, textAlign: "center",
                         position: "absolute", top: insets.top + 20, alignSelf: "center", fontSize: 13 }}>
                         {mediaActual + 1} / {media.length}
                     </Text>
@@ -403,13 +404,13 @@ const HomeScreen = ({ navigation, route }: { navigation?: any; route?: any }) =>
                                 {item.tipo === "imagen" ? (
                                     <Image source={getMediaUri(item.src)} style={{
                                         width: 56, height: 56, borderRadius: 8, resizeMode: "cover",
-                                        borderWidth: mediaActual === i ? 2 : 0, borderColor: "#fff"
+                                        borderWidth: mediaActual === i ? 2 : 0, borderColor: palette.white
                                     }} />
                                 ) : (
-                                    <View style={{ width: 56, height: 56, borderRadius: 8, backgroundColor: "#1a1a2e",
+                                    <View style={{ width: 56, height: 56, borderRadius: 8, backgroundColor: palette.brandNavy,
                                         justifyContent: "center", alignItems: "center",
-                                        borderWidth: mediaActual === i ? 2 : 0, borderColor: "#fff" }}>
-                                        <MaterialCommunityIcons name="play-circle" size={20} color="#fff" />
+                                        borderWidth: mediaActual === i ? 2 : 0, borderColor: palette.white }}>
+                                        <MaterialCommunityIcons name="play-circle" size={20} color={palette.white} />
                                     </View>
                                 )}
                             </TouchableOpacity>
@@ -423,10 +424,10 @@ const HomeScreen = ({ navigation, route }: { navigation?: any; route?: any }) =>
                 title="¿Cancelar contrato?"
                 description="Esta acción cancelará tu contrato activo. El inmueble quedará disponible nuevamente."
                 icon="alert-circle-outline"
-                iconColor="#ffffff"
-                iconBackgroundColor={colors.error || "#A32D2D"}
+                iconColor={palette.white}
+                iconBackgroundColor={colors.error || palette.error}
                 primaryButtonText="Sí, cancelar contrato"
-                primaryButtonColor={colors.error || "#A32D2D"}
+                primaryButtonColor={colors.error || palette.error}
                 onPrimaryPress={handleCancelarRenta}
                 isPrimaryLoading={cancelando}
                 secondaryButtonText="Volver"
@@ -470,7 +471,7 @@ const HomeScreen = ({ navigation, route }: { navigation?: any; route?: any }) =>
                             disabled={enviando}
                         >
                             {enviando ? (
-                                <ActivityIndicator color="#fff" />
+                                <ActivityIndicator color={palette.white} />
                             ) : (
                                 <Text style={styles.ratingSubmitBtnText}>Enviar calificación</Text>
                             )}
@@ -507,28 +508,28 @@ const styles = StyleSheet.create({
     sinRentaTitulo: { fontSize: 22, fontWeight: "800", marginTop: 16, textAlign: "center" },
     sinRentaSub: { fontSize: 15, marginTop: 8, textAlign: "center", marginBottom: 24 },
     btnExplorar: { flexDirection: "row", borderRadius: 24, paddingVertical: 14, paddingHorizontal: 28, alignItems: "center", gap: 10 },
-    btnExplorarTexto: { color: "#fff", fontWeight: "700", fontSize: 16 },
-    headerAzul: { height: SCREEN_HEIGHT * 0.35, backgroundColor: "#1A62C6", overflow: "hidden", borderBottomLeftRadius: 28, borderBottomRightRadius: 28, elevation: 5, shadowColor: "#000", shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.1, shadowRadius: 12 },
+    btnExplorarTexto: { color: palette.white, fontWeight: "700", fontSize: 16 },
+    headerAzul: { height: SCREEN_HEIGHT * 0.35, backgroundColor: palette.brandOrange, overflow: "hidden", borderBottomLeftRadius: 28, borderBottomRightRadius: 28, elevation: 5, shadowColor: palette.black, shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.1, shadowRadius: 12 },
     headerImagen: { position: "absolute", width: "100%", height: "100%", resizeMode: "cover" },
-    headerOverlay: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "#0A1E3F", opacity: 0.5 },
+    headerOverlay: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: palette.brandNavy, opacity: 0.5 },
     headerContenido: { position: "absolute", bottom: 28, left: 20, right: 20 },
     headerTopRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 10 },
-    headerLbl: { fontSize: 16, color: "rgba(255,255,255,0.80)", fontWeight: "700", letterSpacing: 0.8, textTransform: "uppercase" },
-    badge: { flexDirection: "row", alignItems: "center", gap: 5, backgroundColor: "rgba(255,255,255,0.25)", borderRadius: 20, paddingVertical: 3, paddingHorizontal: 9 },
-    badgeDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: "#4ade80" },
-    badgeTxt: { fontSize: 15, color: "#fff", fontWeight: "600" },
-    headerTitulo: { fontSize: 25, fontWeight: "800", color: "#fff", marginBottom: 4 },
-    headerSub: { fontSize: 15, color: "rgba(255,255,255,0.85)" },
-    menuDesplegable: { position: "absolute", top: 44, right: 16, borderRadius: 10, paddingVertical: 6, borderWidth: 0.5, zIndex: 100, shadowColor: "#000", shadowOpacity: 0.1, shadowRadius: 8, elevation: 6 },
+    headerLbl: { fontSize: 16, color: palette.whiteHigh, fontWeight: "700", letterSpacing: 0.8, textTransform: "uppercase" },
+    badge: { flexDirection: "row", alignItems: "center", gap: 5, backgroundColor: palette.whiteSoftStrong, borderRadius: 20, paddingVertical: 3, paddingHorizontal: 9 },
+    badgeDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: palette.success },
+    badgeTxt: { fontSize: 15, color: palette.white, fontWeight: "600" },
+    headerTitulo: { fontSize: 25, fontWeight: "800", color: palette.white, marginBottom: 4 },
+    headerSub: { fontSize: 15, color: palette.whiteHigh },
+    menuDesplegable: { position: "absolute", top: 44, right: 16, borderRadius: 10, paddingVertical: 6, borderWidth: 0.5, zIndex: 100, shadowColor: palette.black, shadowOpacity: 0.1, shadowRadius: 8, elevation: 6 },
     menuItem: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 10, paddingHorizontal: 14 },
-    menuItemTxt: { fontSize: 14, color: "#E63946", fontWeight: "600" },
+    menuItemTxt: { fontSize: 14, color: palette.error, fontWeight: "600" },
     body: { marginTop: -15, paddingHorizontal: 16, paddingTop: 24, paddingBottom: 16, gap: 14 },
     galeriaRow: { flexDirection: "row", gap: 8 },
     imgMiniatura: { height: 160, width: "100%", borderRadius: 14, resizeMode: "cover" },
-    imgSmVideo: { backgroundColor: "#0B1221", justifyContent: "center", alignItems: "center" },
+    imgSmVideo: { backgroundColor: palette.brandNavy, justifyContent: "center", alignItems: "center" },
     cardVacio: { paddingHorizontal: 4, paddingVertical: 8, gap: 10 },
-    card: { borderRadius: 24, padding: 20, gap: 10, borderWidth: 1, borderColor: "rgba(0,0,0,0.03)", shadowColor: "#000", shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.08, shadowRadius: 16, elevation: 4 },
-    cardDouble: { borderRadius: 24, padding: 20, borderWidth: 1, borderColor: "rgba(0,0,0,0.03)", flexDirection: "row", alignItems: "flex-start", gap: 14, shadowColor: "#000", shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.08, shadowRadius: 16, elevation: 4 },
+    card: { borderRadius: 24, padding: 20, gap: 10, borderWidth: 1, borderColor: palette.overlayHairline, shadowColor: palette.black, shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.08, shadowRadius: 16, elevation: 4 },
+    cardDouble: { borderRadius: 24, padding: 20, borderWidth: 1, borderColor: palette.overlayHairline, flexDirection: "row", alignItems: "flex-start", gap: 14, shadowColor: palette.black, shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.08, shadowRadius: 16, elevation: 4 },
     cardLbl: { fontSize: 13, fontWeight: "700", letterSpacing: 1, textTransform: "uppercase", marginBottom: 8 },
     timeline: { gap: 0 },
     tlItem: { flexDirection: "row", gap: 10, alignItems: "flex-start" },
@@ -552,12 +553,12 @@ const styles = StyleSheet.create({
     chipTxt: { fontSize: 12, fontWeight: "600" },
     chipRegla: { },
     chipTxtRegla: { },
-    ratingOverlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.45)", justifyContent: "center", alignItems: "center", padding: 24 },
+    ratingOverlay: { flex: 1, backgroundColor: palette.overlay, justifyContent: "center", alignItems: "center", padding: 24 },
     ratingCard: { borderRadius: 20, padding: 24, width: "90%", alignItems: "center", gap: 16 },
     ratingSkipBtn: { position: "absolute", top: 16, right: 16 },
     ratingSkipBtnText: { fontSize: 14, fontWeight: "600" },
     ratingTitle: { fontSize: 18, fontWeight: "800", textAlign: "center" },
     ratingInput: { borderRadius: 12, padding: 14, width: "100%", minHeight: 90, fontSize: 14, borderWidth: 1 },
     ratingSubmitBtn: { borderRadius: 12, paddingVertical: 14, paddingHorizontal: 32, width: "100%", alignItems: "center" },
-    ratingSubmitBtnText: { fontSize: 15, fontWeight: "700", color: "#fff" },
+    ratingSubmitBtnText: { fontSize: 15, fontWeight: "700", color: palette.white },
 })

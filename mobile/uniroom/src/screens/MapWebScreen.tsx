@@ -1,10 +1,12 @@
 import mapboxgl from "mapbox-gl";
 import React, { useEffect, useRef } from "react";
 import { motion, useReducedMotion } from "framer-motion";
+import { useTheme } from "../context/ThemeContext";
 
 mapboxgl.accessToken = process.env.EXPO_PUBLIC_MAPBOX_TOKEN as string;
 
 export default function MapScreen() {
+    const { colors } = useTheme();
     const mapContainer = useRef<HTMLDivElement>(null);
     const mapRef = useRef<mapboxgl.Map | null>(null);
     const shouldReduceMotion = useReducedMotion();
@@ -45,7 +47,7 @@ export default function MapScreen() {
                 position: "relative",
                 width: "100%",
                 height: "100vh",
-                fontFamily: "'Inter', system-ui, sans-serif",
+                fontFamily: "'Poppins', system-ui, sans-serif",
             }}
         >
             <motion.header
@@ -67,19 +69,19 @@ export default function MapScreen() {
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "space-between",
-                    backgroundColor: "#FFFFFF",
-                    color: "#0A1E3F",
+                    backgroundColor: colors.cardBackground,
+                    color: colors.textPrimary,
                     padding: "12px 18px",
                     borderRadius: 18,
-                    boxShadow: "0 8px 24px rgba(15, 44, 79, 0.12)",
-                    border: "1px solid #D0D9E4",
+                    boxShadow: `0 8px 24px ${colors.shadow}`,
+                    border: `1px solid ${colors.border}`,
                 }}
             >
                 <div>
-                    <h1 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: "#0F2C4F" }}>
+                    <h1 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: colors.textPrimary }}>
                         UniRoomie
                     </h1>
-                    <p style={{ margin: "2px 0 0", fontSize: 12, color: "#5C6D82", fontWeight: 600 }}>
+                    <p style={{ margin: "2px 0 0", fontSize: 12, color: colors.textSecondary, fontWeight: 600 }}>
                         Morelia, Mich. · Zona ITM
                     </p>
                 </div>
@@ -92,8 +94,8 @@ export default function MapScreen() {
                     whileTap={shouldReduceMotion ? undefined : { scale: 0.96 }}
                     transition={{ type: "spring", stiffness: 300, damping: 20 }}
                     style={{
-                        backgroundColor: "#205EA6",
-                        color: "#FFFFFF",
+                        backgroundColor: colors.buttonMain,
+                        color: colors.buttonText,
                         border: "none",
                         borderRadius: 12,
                         padding: "8px 14px",

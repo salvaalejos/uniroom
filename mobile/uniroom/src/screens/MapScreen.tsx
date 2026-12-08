@@ -1,3 +1,4 @@
+import { palette } from '../theme/palette';
 // MapScreen.tsx
 import { View, StyleSheet, TouchableOpacity, Text, Dimensions, ActivityIndicator, StatusBar } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -277,13 +278,13 @@ export default function MapScreen({ route, navigation }: any) {
         {/* Fila superior: Marca, ubicación y acciones rápidas */}
         <View style={styles.navbarTopRow}>
           <View style={styles.brandRow}>
-            <View style={[styles.brandBadge, { backgroundColor: isDark ? colors.backgroundSecondary : "#DCEEFF" }]}>
+            <View style={[styles.brandBadge, { backgroundColor: isDark ? colors.backgroundSecondary : palette.brandBeige }]}>
               <MaterialCommunityIcons name="home-map-marker" size={22} color={colors.buttonMain} />
             </View>
             <View>
               <Text style={[styles.headerTitulo, { color: colors.textPrimary }]} accessibilityRole="header">UniRoomie</Text>
               <View style={styles.locationRow}>
-                <MaterialCommunityIcons name="map-marker-radius" size={13} color="#3498DB" />
+                <MaterialCommunityIcons name="map-marker-radius" size={13} color={palette.brandOrange} />
                 <Text style={[styles.headerSubtitulo, { color: colors.textSecondary }]}>
                   Morelia, Mich. · Zona ITM
                 </Text>
@@ -295,7 +296,7 @@ export default function MapScreen({ route, navigation }: any) {
             <Animated.View
               style={[
                 styles.countBadge,
-                { backgroundColor: isDark ? colors.backgroundSecondary : "#F0F7FF", borderColor: isDark ? colors.border : "#D6E8FF" },
+                { backgroundColor: isDark ? colors.backgroundSecondary : palette.infoSoft, borderColor: isDark ? colors.border : palette.blueSoft },
                 countBadgeAnimatedStyle,
               ]}
               accessible={true}
@@ -308,7 +309,7 @@ export default function MapScreen({ route, navigation }: any) {
             </Animated.View>
 
             <AnimatedPressable
-              style={[styles.campusBtn, { backgroundColor: isDark ? colors.backgroundSecondary : "#EEF4FF", borderColor: isDark ? colors.border : "#DCEEFF" }]}
+              style={[styles.campusBtn, { backgroundColor: isDark ? colors.backgroundSecondary : palette.infoSoft, borderColor: isDark ? colors.border : palette.brandBeige }]}
               onPress={centrarEnTec}
               accessibilityLabel="Centrar mapa en campus ITM"
             >
@@ -324,15 +325,15 @@ export default function MapScreen({ route, navigation }: any) {
             style={[
               styles.searchBar,
               {
-                backgroundColor: isDark ? colors.backgroundSecondary : "#F8FAFC",
-                borderColor: filterSummary.count > 0 ? colors.buttonMain : (isDark ? colors.border : "#E2E8F0"),
+                backgroundColor: isDark ? colors.backgroundSecondary : palette.gray50,
+                borderColor: filterSummary.count > 0 ? colors.buttonMain : (isDark ? colors.border : palette.gray200),
               },
             ]}
             onPress={() => setModalFiltros(true)}
             scaleTo={0.985}
             accessibilityLabel={`Abrir filtros de búsqueda. ${filterSummary.count > 0 ? `${filterSummary.count} filtros aplicados: ${filterSummary.label}` : filterSummary.label}`}
           >
-            <View style={[styles.searchIconBox, { backgroundColor: isDark ? colors.cardBackground : "#DCEEFF" }]}>
+            <View style={[styles.searchIconBox, { backgroundColor: isDark ? colors.cardBackground : palette.brandBeige }]}>
               <MaterialCommunityIcons name="magnify" size={18} color={colors.buttonMain} />
             </View>
 
@@ -364,7 +365,7 @@ export default function MapScreen({ route, navigation }: any) {
             )}
 
             <View style={[styles.tuneBtn, { backgroundColor: colors.buttonMain }]}>
-              <MaterialCommunityIcons name="tune-variant" size={16} color="#FFFFFF" />
+              <MaterialCommunityIcons name="tune-variant" size={16} color={palette.white} />
               {filterSummary.count > 0 && (
                 <Animated.View style={[styles.filterCountBadge, filterBadgeAnimatedStyle]}>
                   <Text style={styles.filterCountText}>{filterSummary.count}</Text>
@@ -397,8 +398,8 @@ export default function MapScreen({ route, navigation }: any) {
             coordinate={[Number(prop.direccion_longitud), Number(prop.direccion_latitud)]}
             onSelected={() => abrirDetalle(prop)}
           >
-            <View style={[styles.pin, { backgroundColor: colors.buttonMain, borderColor: isDark ? colors.border : '#fff' }]}>
-              <Text style={[styles.pinText, { color: colors.buttonText || "#fff" }]}>
+            <View style={[styles.pin, { backgroundColor: colors.buttonMain, borderColor: isDark ? colors.border : palette.white }]}>
+              <Text style={[styles.pinText, { color: colors.buttonText || palette.white }]}>
                 ${Number(prop.precio_mensual).toLocaleString('es-MX')}
               </Text>
             </View>
@@ -419,7 +420,7 @@ const styles = StyleSheet.create({
     borderBottomLeftRadius: 24,
     borderBottomRightRadius: 24,
     borderBottomWidth: 1,
-    shadowColor: "#0F2C4F",
+    shadowColor: palette.brandNavy,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.08,
     shadowRadius: 10,
@@ -477,7 +478,7 @@ const styles = StyleSheet.create({
     width: 7,
     height: 7,
     borderRadius: 3.5,
-    backgroundColor: "#27AE60",
+    backgroundColor: palette.success,
   },
   countBadgeText: {
     fontSize: 12,
@@ -538,7 +539,7 @@ const styles = StyleSheet.create({
     position: "absolute",
     top: -5,
     right: -5,
-    backgroundColor: "#E74C3C",
+    backgroundColor: palette.error,
     minWidth: 16,
     height: 16,
     borderRadius: 8,
@@ -546,18 +547,18 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingHorizontal: 3,
     borderWidth: 1.5,
-    borderColor: "#FFFFFF",
+    borderColor: palette.white,
   },
   filterCountText: {
-    color: "#FFFFFF",
+    color: palette.white,
     fontSize: 9,
     fontWeight: "800",
   },
   map: { flex: 1, width: '100%', height: '100%' },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   textoCarga: { marginTop: 15, fontSize: 16, fontWeight: '500' },
-  pin: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, borderWidth: 1.5, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.3, shadowRadius: 3, elevation: 5 },
+  pin: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, borderWidth: 1.5, shadowColor: palette.black, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.3, shadowRadius: 3, elevation: 5 },
   pinText: { fontWeight: 'bold', fontSize: 13 },
-  marcadorEscuela: { padding: 6, borderRadius: 20, borderWidth: 2, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.3, shadowRadius: 3, elevation: 5 },
+  marcadorEscuela: { padding: 6, borderRadius: 20, borderWidth: 2, shadowColor: palette.black, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.3, shadowRadius: 3, elevation: 5 },
   emojiEscuela: { fontSize: 22 }
 });
