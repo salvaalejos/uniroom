@@ -1,9 +1,10 @@
 import React from 'react';
 import { StyleProp, StyleSheet, Text, View, ViewProps, ViewStyle } from 'react-native';
 import { useTheme } from '../context/ThemeContext';
+import type { WebCardProps } from './designSystem';
 import { fonts, radius, spacing } from './tokens';
 
-export type CardVariant = 'default' | 'outlined' | 'elevated';
+export type CardVariant = NonNullable<WebCardProps['variant']>;
 
 export interface CardProps extends ViewProps {
     title?: string;

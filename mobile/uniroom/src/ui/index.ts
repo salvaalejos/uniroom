@@ -9,12 +9,33 @@ export { RadioButton, type RadioButtonProps } from './RadioButton';
 export { Toggle, type ToggleProps } from './Toggle';
 export { UniRoomieLogo, type UniRoomieLogoProps } from './UniRoomieLogo';
 export {
+    webDesignSystem,
+    WebButton,
+    WebCard,
+    WebCheckbox,
+    WebDropdown,
+    WebInput,
+    WebNavbar,
+    WebRadioButton,
+    WebToggle,
+    uniroomieTokens,
+    type WebButtonProps,
+    type WebCardProps,
+    type WebCheckboxProps,
+    type WebDropdownProps,
+    type WebInputProps,
+    type WebNavbarProps,
+    type WebRadioButtonProps,
+    type WebToggleProps,
+} from './designSystem';
+export {
     brandTokens,
     controlSizes,
     fontSizes,
     fonts,
     lineHeights,
     logo,
+    minTouchTarget,
     radius,
     spacing,
     typography,

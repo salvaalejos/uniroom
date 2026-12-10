@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Pressable, StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
+import type { WebCheckboxProps } from './designSystem';
 import { fonts, radius } from './tokens';
 
 export interface CheckboxProps {
@@ -10,7 +11,7 @@ export interface CheckboxProps {
     checked?: boolean;
     defaultChecked?: boolean;
     disabled?: boolean;
-    onChange?: (checked: boolean, event?: any) => void;
+    onChange?: WebCheckboxProps['onChange'];
     style?: StyleProp<ViewStyle>;
 }
 

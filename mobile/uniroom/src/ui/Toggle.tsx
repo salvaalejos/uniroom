@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Pressable, StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
 import { useTheme } from '../context/ThemeContext';
+import type { WebToggleProps } from './designSystem';
 import { fonts } from './tokens';
 
 export interface ToggleProps {
@@ -9,7 +10,7 @@ export interface ToggleProps {
     checked?: boolean;
     defaultChecked?: boolean;
     disabled?: boolean;
-    onChange?: (checked: boolean, event?: any) => void;
+    onChange?: WebToggleProps['onChange'];
     style?: StyleProp<ViewStyle>;
 }
 

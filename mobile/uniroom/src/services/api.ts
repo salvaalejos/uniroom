@@ -7,7 +7,16 @@ async function getToken() {
   return await AsyncStorage.getItem('token');
 }
 
-export async function apiRequest(endpoint: string, options: RequestInit = {}) {
+export type PaginatedResult<T> = {
+  items: T[];
+  page: number;
+  limit: number;
+  total: number;
+  hasMore: boolean;
+  nextPage: number | null;
+};
+
+export async function apiRequest<T = any>(endpoint: string, options: RequestInit = {}): Promise<T> {
   const token = await getToken();
   const response = await fetch(`${API_URL}${endpoint}`, {
     ...options,
@@ -66,7 +75,15 @@ export const marcarCitaRealizada = (id: string) =>
     body: JSON.stringify({}),
   });
 
-export const obtenerHistorialPagos = () => apiRequest('/payments/history');
+export const obtenerHistorialPagos = (page?: number, limit?: number) => {
+  if (page === undefined && limit === undefined) {
+    return apiRequest('/payments/history');
+  }
+  const params = new URLSearchParams();
+  if (page !== undefined) params.append('page', String(page));
+  if (limit !== undefined) params.append('limit', String(limit));
+  return apiRequest(`/payments/history?${params.toString()}`);
+};
 
 export const obtenerRentaActual = (userId: string) =>
   apiRequest(`/users/${userId}/renta-actual`);
@@ -88,8 +105,15 @@ export const crearCalificacionEstudiante = (data: { id_estudiante: string; calif
     body: JSON.stringify(data),
   });
 
-export const obtenerMisInmuebles = (userId: string) =>
-  apiRequest(`/inmuebles?arrendadorId=${userId}`);
+export const obtenerMisInmuebles = (userId: string, page = 1, limit = 10) =>
+  apiRequest<PaginatedResult<any>>(
+    `/inmuebles?arrendadorId=${encodeURIComponent(userId)}&page=${page}&limit=${limit}`,
+  );
+
+export const obtenerNotificaciones = (userId: string, page = 1, limit = 20) =>
+  apiRequest<PaginatedResult<any>>(
+    `/api/notificaciones/${encodeURIComponent(userId)}?page=${page}&limit=${limit}`,
+  );
 
 export const eliminarInmuebleApi = (id: number) =>
   apiRequest(`/inmuebles/${id}`, {
