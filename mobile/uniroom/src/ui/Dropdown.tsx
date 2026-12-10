@@ -11,13 +11,10 @@ import {
 } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
+import type { WebDropdownProps } from './designSystem';
 import { fonts, radius, spacing } from './tokens';
 
-export interface DropdownOption {
-    label: string;
-    value: string;
-    disabled?: boolean;
-}
+export type DropdownOption = NonNullable<WebDropdownProps['options']>[number];
 
 export interface DropdownProps {
     label?: string;
@@ -27,7 +24,7 @@ export interface DropdownProps {
     value?: string;
     defaultValue?: string;
     disabled?: boolean;
-    onChange?: (value: string, event?: any) => void;
+    onChange?: WebDropdownProps['onChange'];
     style?: StyleProp<ViewStyle>;
 }
 
@@ -92,6 +89,7 @@ export const Dropdown = ({
                     <Pressable
                         style={[styles.sheet, { backgroundColor: colors.cardElevated, borderColor: colors.border }]}
                         onPress={(event) => event.stopPropagation()}
+                        accessibilityViewIsModal
                     >
                         {label && (
                             <Text style={[styles.sheetTitle, { color: colors.textPrimary }]}>{label}</Text>

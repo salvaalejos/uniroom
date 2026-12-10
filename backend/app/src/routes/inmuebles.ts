@@ -19,7 +19,7 @@ export const inmueblesRoutes = new Elysia({ prefix: "/inmuebles" })
   })
   // 1. Listar todos los inmuebles (público, pero se puede filtrar)
   .get("/", async ({ authenticatedUser, query }) => {
-    const { estado, tipo, arrendadorId, precioMax, servicios, restricciones, distanciaMax, calificacionMin } = query;
+    const { estado, tipo, arrendadorId, precioMax, servicios, restricciones, distanciaMax, calificacionMin, page, limit } = query;
     console.log("[Inmuebles] GET / - Filtros:", { estado, tipo, arrendadorId, precioMax, servicios, restricciones, distanciaMax, calificacionMin });
 
     const where: any = {};
@@ -185,7 +185,27 @@ export const inmueblesRoutes = new Elysia({ prefix: "/inmuebles" })
     });
 
     console.log(`[Inmuebles] GET / - Encontrados: ${resultados.length}`);
-    return resultados;
+
+    const paginationRequested = page !== undefined || limit !== undefined;
+    if (!paginationRequested) {
+      return resultados;
+    }
+
+    const pageNumber = Math.max(1, parseInt(page ?? "1", 10) || 1);
+    const pageSize = Math.min(50, Math.max(1, parseInt(limit ?? "12", 10) || 12));
+    const total = resultados.length;
+    const start = (pageNumber - 1) * pageSize;
+    const items = resultados.slice(start, start + pageSize);
+    const hasMore = start + pageSize < total;
+
+    return {
+      items,
+      page: pageNumber,
+      limit: pageSize,
+      total,
+      hasMore,
+      nextPage: hasMore ? pageNumber + 1 : null,
+    };
   }, {
     query: t.Object({
       estado: t.Optional(t.Union([t.Literal("DISPONIBLE"), t.Literal("OCUPADO"), t.Literal("OCULTO")])),
@@ -196,6 +216,8 @@ export const inmueblesRoutes = new Elysia({ prefix: "/inmuebles" })
       restricciones: t.Optional(t.String()),
       distanciaMax: t.Optional(t.String()),
       calificacionMin: t.Optional(t.String()),
+      page: t.Optional(t.String()),
+      limit: t.Optional(t.String()),
     }),
   })
 

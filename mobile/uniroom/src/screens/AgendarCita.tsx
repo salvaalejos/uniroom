@@ -5,9 +5,15 @@ import { Calendar } from "react-native-calendars"
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { useTheme } from "../context/ThemeContext"
-import { API_BASE_URL as API_URL } from "../config"
 import Constants from 'expo-constants'
 import { useQueryClient } from "@tanstack/react-query"
+import { queryKeys } from "../query/keys"
+import { obtenerInmueble, cancelarCita, cancelarCitaPorInmueble, solicitarCita } from "../services/api"
+import { useForm, useWatch } from "react-hook-form"
+import type { FieldErrors } from "react-hook-form"
+import { zodResolver } from "@hookform/resolvers/zod"
+import { agendarCitaSchema, type AgendarCitaFormValues } from "../forms/schemas/agendarCita"
+import { useMotionConfig } from "../hooks/useMotionConfig"
 
 // ─ Utilidades de formato ─
 const formatFechaLarga = (f: string) =>
@@ -35,10 +41,20 @@ const AgendarCita = ({ navigation, route }: any): React.ReactElement => {
 
     const insets = useSafeAreaInsets()
     const { colors, isDark } = useTheme()
+    const { reduceMotion } = useMotionConfig()
     const queryClient = useQueryClient()
-    const { inmueble, token } = route.params || {}
-    const [fechaSeleccionada, setFechaSeleccionada] = useState<string | null>(null)
-    const [horaSeleccionada, setHoraSeleccionada] = useState<string | null>(null)
+    const { inmueble } = route.params || {}
+    const {
+        control,
+        handleSubmit,
+        setValue,
+    } = useForm<AgendarCitaFormValues>({
+        resolver: zodResolver(agendarCitaSchema),
+        mode: 'onSubmit',
+        defaultValues: { fecha: '', hora: '' },
+    });
+    const fechaSeleccionada = useWatch({ control, name: 'fecha' }) || null
+    const horaSeleccionada = useWatch({ control, name: 'hora' }) || null
     const [disponibilidad, setDisponibilidad] = useState<Record<string, string[]>>({})
     const [loading, setLoading] = useState(false)
     const [enviando, setEnviando] = useState(false)
@@ -55,10 +71,7 @@ const AgendarCita = ({ navigation, route }: any): React.ReactElement => {
             if (!inmueble?.id_inmueble) return;
             setLoading(true);
             try {
-                const resp = await fetch(`${API_URL}/inmuebles/${inmueble.id_inmueble}`, {
-                    headers: { 'Authorization': `Bearer ${token}` }
-                });
-                const data = await resp.json();
+                const data = await obtenerInmueble(inmueble.id_inmueble);
                 if (data.disponibilidad) {
                     const dispMap: Record<string, string[]> = {};
                     data.disponibilidad.forEach((d: any) => {
@@ -93,23 +106,17 @@ const AgendarCita = ({ navigation, route }: any): React.ReactElement => {
                     onPress: async () => {
                         setCancelandoCita(true);
                         try {
-                            const endpoint = idCitaPendiente
-                                ? `${API_URL}/citas/${idCitaPendiente}/cancelar`
-                                : `${API_URL}/citas/inmueble/${inmueble.id_inmueble}/cancelar`;
-                            const resp = await fetch(endpoint, {
-                                method: "DELETE",
-                                headers: {
-                                    Authorization: `Bearer ${token}`,
-                                },
-                            });
-                            const data = await resp.json();
-                            if (!resp.ok) throw new Error(data.error || "No se pudo cancelar la cita");
+                            if (idCitaPendiente) {
+                                await cancelarCita(idCitaPendiente);
+                            } else {
+                                await cancelarCitaPorInmueble(inmueble.id_inmueble);
+                            }
 
                             setTieneCitaPendiente(false);
                             setEstadoCitaActual(null);
                             setIdCitaPendiente(null);
-                            queryClient.invalidateQueries({ queryKey: ["permisoRenta", inmueble.id_inmueble] });
-                            queryClient.invalidateQueries({ queryKey: ["inmueblesMapa"] });
+                            queryClient.invalidateQueries({ queryKey: queryKeys.inmuebles.permiso(inmueble.id_inmueble) });
+                            queryClient.invalidateQueries({ queryKey: queryKeys.inmuebles.all });
                             Alert.alert("Solicitud cancelada", "Tu cita pendiente ha sido cancelada. Ahora puedes elegir un nuevo horario.");
                         } catch (error: any) {
                             Alert.alert("Error", error.message);
@@ -122,8 +129,7 @@ const AgendarCita = ({ navigation, route }: any): React.ReactElement => {
         );
     };
 
-    const handleConfirmarCita = async () => {
-        if (!fechaSeleccionada || !horaSeleccionada) return;
+    const onSubmit = async (values: AgendarCitaFormValues) => {
         if (tieneCitaPendiente) {
             setModalVisible(false);
             Alert.alert(
@@ -135,27 +141,14 @@ const AgendarCita = ({ navigation, route }: any): React.ReactElement => {
         
         setEnviando(true);
         try {
-            const fechaHora = `${fechaSeleccionada}T${horaSeleccionada}:00`;
-            const resp = await fetch(`${API_URL}/citas/solicitar`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${token}`
-                },
-                body: JSON.stringify({
-                    id_inmueble: inmueble.id_inmueble,
-                    fecha_hora: fechaHora
-                })
-            });
-
-            const data = await resp.json();
-            if (!resp.ok) throw new Error(data.error || "Error al agendar la cita");
+            const fechaHora = `${values.fecha}T${values.hora}:00`;
+            const data = await solicitarCita(inmueble.id_inmueble, fechaHora);
 
             setTieneCitaPendiente(true);
             setEstadoCitaActual("PENDIENTE");
             setIdCitaPendiente(data.id_cita || null);
-            queryClient.invalidateQueries({ queryKey: ['permisoRenta', inmueble.id_inmueble] });
-            queryClient.invalidateQueries({ queryKey: ['inmueblesMapa'] });
+            queryClient.invalidateQueries({ queryKey: queryKeys.inmuebles.permiso(inmueble.id_inmueble) });
+            queryClient.invalidateQueries({ queryKey: queryKeys.inmuebles.all });
 
             setModalVisible(false);
             setShowExito(true);
@@ -166,6 +159,17 @@ const AgendarCita = ({ navigation, route }: any): React.ReactElement => {
             setEnviando(false);
         }
     }
+
+    const onInvalid = (formErrors: FieldErrors<AgendarCitaFormValues>) => {
+        if (formErrors.fecha) {
+            Alert.alert("Selecciona un día", "Elige uno de los días disponibles para la visita.");
+        } else if (formErrors.hora) {
+            Alert.alert("Selecciona una hora", "Elige uno de los horarios disponibles para la visita.");
+        }
+        setModalVisible(false);
+    };
+
+    const handleConfirmarCita = handleSubmit(onSubmit, onInvalid);
 
     const fechasDisponibles = React.useMemo(() => {
         const dates = [];
@@ -191,8 +195,8 @@ const AgendarCita = ({ navigation, route }: any): React.ReactElement => {
     }, [disponibilidad]);
 
     const onDayPress = (dateString: string) => {
-        setFechaSeleccionada(dateString)
-        setHoraSeleccionada(null)
+        setValue('fecha', dateString, { shouldValidate: true })
+        setValue('hora', '', { shouldValidate: false })
     }
 
     const horasDelDia = fechaSeleccionada ? fechasDisponibles.find(f => f.dateString === fechaSeleccionada)?.horas || [] : []
@@ -201,6 +205,10 @@ const AgendarCita = ({ navigation, route }: any): React.ReactElement => {
     const fadeAnim = useRef(new Animated.Value(1)).current
 
     const cerrarConFade = () => {
+        if (reduceMotion) {
+            navigation.goBack()
+            return
+        }
         Animated.timing(fadeAnim, {
             toValue: 0,
             duration: 200,
@@ -295,6 +303,9 @@ const AgendarCita = ({ navigation, route }: any): React.ReactElement => {
                                                     activo && [styles.diaCardActivo, { borderColor: colors.buttonMain }]
                                                 ]}
                                                 onPress={() => onDayPress(item.dateString)}
+                                                accessibilityRole="button"
+                                                accessibilityLabel={`${item.diaNombre} ${item.diaMes} de ${item.mesAbrev}`}
+                                                accessibilityState={{ selected: activo }}
                                             >
                                                 <Text style={[styles.diaMesTexto, { color: activo ? colors.buttonMain : colors.textPrimary }]}>{item.diaMes}</Text>
                                                 <Text style={[styles.diaNombreTexto, { color: colors.textSecondary }]}>{item.diaNombre.substring(0,3)}</Text>
@@ -321,7 +332,10 @@ const AgendarCita = ({ navigation, route }: any): React.ReactElement => {
                                                   { backgroundColor: colors.cardBackground, borderColor: colors.border },
                                                   activo && [styles.horaChipActivo, { backgroundColor: colors.buttonMain, borderColor: colors.buttonMain }]
                                                 ]}
-                                                onPress={() => setHoraSeleccionada(hora)}
+                                                onPress={() => setValue('hora', hora, { shouldValidate: true })}
+                                                accessibilityRole="button"
+                                                accessibilityLabel={`Horario ${formatHora(hora)}`}
+                                                accessibilityState={{ selected: activo }}
                                             >
                                                 <Text style={[styles.horaTexto, { color: colors.buttonMain }, activo && styles.horaTextoActivo]}>
                                                     {formatHora(hora)}
@@ -384,9 +398,14 @@ const AgendarCita = ({ navigation, route }: any): React.ReactElement => {
             </ScrollView>
 
             {/* Modal de Confirmación / Pago */}
-            <Modal visible={modalVisible} transparent animationType="fade">
+            <Modal
+                visible={modalVisible}
+                transparent
+                animationType={reduceMotion ? "none" : "fade"}
+                onRequestClose={() => { if (!enviando) setModalVisible(false) }}
+            >
                 <View style={styles.modalOverlay}>
-                    <View style={[styles.modalCard, { backgroundColor: colors.cardBackground }]}>
+                    <View style={[styles.modalCard, { backgroundColor: colors.cardBackground }]} accessibilityViewIsModal>
                         <MaterialCommunityIcons name="shield-check" size={48} color={colors.buttonMain} style={{ marginBottom: 16 }} />
                         <Text style={[styles.modalTitulo, { color: colors.textPrimary }]}>Confirmar visita</Text>
                         <Text style={[styles.modalSubtitulo, { color: colors.textSecondary }]}>Para contactar al arrendador y agendar, se requiere el pago de una tarifa de servicio de $50 MXN.</Text>
@@ -422,9 +441,14 @@ const AgendarCita = ({ navigation, route }: any): React.ReactElement => {
             </Modal>
 
             {/* Modal de Éxito */}
-            <Modal visible={showExito} transparent animationType="fade">
+            <Modal
+                visible={showExito}
+                transparent
+                animationType={reduceMotion ? "none" : "fade"}
+                onRequestClose={cerrarConFade}
+            >
                 <View style={styles.modalOverlay}>
-                    <View style={[styles.modalCard, { backgroundColor: colors.cardBackground }]}>
+                    <View style={[styles.modalCard, { backgroundColor: colors.cardBackground }]} accessibilityViewIsModal>
                         <MaterialCommunityIcons name="check-circle" size={60} color={palette.successBright} style={{ marginBottom: 16 }} />
                         <Text style={[styles.modalTitulo, { color: colors.textPrimary }]}>¡Solicitud enviada!</Text>
                         <Text style={[styles.modalSubtitulo, { color: colors.textSecondary }]}>Tu cita para el {fechaSeleccionada && formatFechaLarga(fechaSeleccionada)} a las {horaSeleccionada && formatHora(horaSeleccionada)} ha sido enviada al arrendador.</Text>

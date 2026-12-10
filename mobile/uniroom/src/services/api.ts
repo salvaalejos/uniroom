@@ -7,7 +7,16 @@ async function getToken() {
   return await AsyncStorage.getItem('token');
 }
 
-export async function apiRequest(endpoint: string, options: RequestInit = {}) {
+export type PaginatedResult<T> = {
+  items: T[];
+  page: number;
+  limit: number;
+  total: number;
+  hasMore: boolean;
+  nextPage: number | null;
+};
+
+export async function apiRequest<T = any>(endpoint: string, options: RequestInit = {}): Promise<T> {
   const token = await getToken();
   const response = await fetch(`${API_URL}${endpoint}`, {
     ...options,
@@ -24,8 +33,27 @@ export async function apiRequest(endpoint: string, options: RequestInit = {}) {
   return response.json();
 }
 
-export const obtenerPerfil = (userId: string) =>
-  apiRequest(`/users/${userId}`);
+const authOptions = (token?: string): RequestInit =>
+  token ? { headers: { Authorization: `Bearer ${token}` } } : {};
+
+export const obtenerPerfil = (userId: string, token?: string) =>
+  apiRequest(`/users/${userId}`, authOptions(token));
+
+export const obtenerTarjetas = async (token?: string) => {
+  const data = await apiRequest<{ cards?: any[] }>('/payments/cards', authOptions(token));
+  return data.cards || [];
+};
+
+export const eliminarTarjeta = (cardId: string, token?: string) =>
+  apiRequest(`/payments/cards/${cardId}`, {
+    method: 'DELETE',
+    ...authOptions(token),
+  });
+
+export const obtenerTransacciones = async (userId: string, token?: string) => {
+  const data = await apiRequest<any>(`/users/${userId}/transactions`, authOptions(token));
+  return Array.isArray(data) ? data : data.transacciones || [];
+};
 
 export const solicitarCita = (id_inmueble: number, fecha_hora: string) =>
   apiRequest('/citas/solicitar', {
@@ -66,7 +94,15 @@ export const marcarCitaRealizada = (id: string) =>
     body: JSON.stringify({}),
   });
 
-export const obtenerHistorialPagos = () => apiRequest('/payments/history');
+export const obtenerHistorialPagos = (page?: number, limit?: number) => {
+  if (page === undefined && limit === undefined) {
+    return apiRequest('/payments/history');
+  }
+  const params = new URLSearchParams();
+  if (page !== undefined) params.append('page', String(page));
+  if (limit !== undefined) params.append('limit', String(limit));
+  return apiRequest(`/payments/history?${params.toString()}`);
+};
 
 export const obtenerRentaActual = (userId: string) =>
   apiRequest(`/users/${userId}/renta-actual`);
@@ -88,8 +124,51 @@ export const crearCalificacionEstudiante = (data: { id_estudiante: string; calif
     body: JSON.stringify(data),
   });
 
-export const obtenerMisInmuebles = (userId: string) =>
-  apiRequest(`/inmuebles?arrendadorId=${userId}`);
+export const obtenerMisInmuebles = (userId: string, page = 1, limit = 10) =>
+  apiRequest<PaginatedResult<any>>(
+    `/inmuebles?arrendadorId=${encodeURIComponent(userId)}&page=${page}&limit=${limit}`,
+  );
+
+export const obtenerNotificaciones = (userId: string, page = 1, limit = 20) =>
+  apiRequest<PaginatedResult<any>>(
+    `/api/notificaciones/${encodeURIComponent(userId)}?page=${page}&limit=${limit}`,
+  );
+
+export const obtenerNoLeidas = async (userId: string) => {
+  const data = await apiRequest<any>(`/api/notificaciones/${encodeURIComponent(userId)}`);
+  return Array.isArray(data) ? data : data.items || [];
+};
+
+export const obtenerContactosNotificacion = (userId: string) =>
+  apiRequest(`/api/notificaciones/contactos/${encodeURIComponent(userId)}`);
+
+export const marcarNotificacionVista = (id: string) =>
+  apiRequest(`/api/notificaciones/${id}/visto`, { method: 'PATCH' });
+
+export const crearNotificacion = (data: {
+  usuario_id: string;
+  titulo: string;
+  mensaje: string;
+  tipo?: string;
+  relacionado_a?: string;
+  remitente_nombre?: string;
+}) =>
+  apiRequest('/api/notificaciones', {
+    method: 'POST',
+    body: JSON.stringify(data),
+  });
+
+export const eliminarNotificacionesVistas = (userId: string) =>
+  apiRequest(`/api/notificaciones/${encodeURIComponent(userId)}/todas`, { method: 'DELETE' });
+
+export const ocultarCitasFinalizadas = () =>
+  apiRequest('/citas/ocultar-todas', { method: 'PATCH' });
+
+export const eliminarNotificacion = (id: string) =>
+  apiRequest(`/api/notificaciones/${id}`, { method: 'DELETE' });
+
+export const marcarTodasNotificacionesVistas = (userId: string) =>
+  apiRequest(`/api/notificaciones/marcar-todo-leido/${encodeURIComponent(userId)}`, { method: 'POST' });
 
 export const eliminarInmuebleApi = (id: number) =>
   apiRequest(`/inmuebles/${id}`, {

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, StyleSheet, Image, Pressable, Platform } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import Animated, {
@@ -22,16 +22,25 @@ interface InmuebleCardProps {
     index?: number;
 }
 
-export const InmuebleCard = ({
+export const InmuebleCard = React.memo(function InmuebleCard({
     inmueble,
     onPress,
     rightAction,
     showStatus = true,
     index = 0,
-}: InmuebleCardProps) => {
+}: InmuebleCardProps) {
     const { colors, isDark } = useTheme();
     const { reduceMotion, springSmooth, springSnappy } = useMotionConfig();
     const [isFocused, setIsFocused] = useState(false);
+
+    const estadoLabel = useMemo(
+        () => (inmueble.estado === 'publicado' ? 'Publicado' : 'Pendiente'),
+        [inmueble.estado],
+    );
+    const accessibilitySummary = useMemo(
+        () => `${inmueble.titulo}, ubicado en ${inmueble.ubicacion}, $${inmueble.precio.toLocaleString('es-MX')} por mes${showStatus ? `, estado ${estadoLabel}` : ''}`,
+        [inmueble.titulo, inmueble.ubicacion, inmueble.precio, showStatus, estadoLabel],
+    );
 
     const enterOpacity = useSharedValue(reduceMotion ? 1 : 0);
     const enterTranslateY = useSharedValue(reduceMotion ? 0 : 12);
@@ -62,9 +71,6 @@ export const InmuebleCard = ({
     const badgeAnimatedStyle = useAnimatedStyle(() => ({
         transform: [{ scale: reduceMotion ? 1 : badgeScale.value }],
     }));
-
-    const estadoLabel = inmueble.estado === 'publicado' ? 'Publicado' : 'Pendiente';
-    const accessibilitySummary = `${inmueble.titulo}, ubicado en ${inmueble.ubicacion}, $${inmueble.precio.toLocaleString('es-MX')} por mes${showStatus ? `, estado ${estadoLabel}` : ''}`;
 
     const CardContent = (
         <Animated.View style={cardAnimatedStyle}>
@@ -172,7 +178,7 @@ export const InmuebleCard = ({
             {CardContent}
         </View>
     );
-};
+});
 
 const styles = StyleSheet.create({
     card: {

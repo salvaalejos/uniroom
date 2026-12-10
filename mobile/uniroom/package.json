@@ -12,6 +12,7 @@
     "@expo-google-fonts/inter": "^0.4.2",
     "@expo-google-fonts/poppins": "^0.4.1",
     "@expo/vector-icons": "~15.1.1",
+    "@hookform/resolvers": "^7.0.12",
     "@react-native-async-storage/async-storage": "^2.1.0",
     "@react-native-community/datetimepicker": "8.6.0",
     "@react-navigation/bottom-tabs": "^7.15.5",
@@ -20,6 +21,7 @@
     "@react-navigation/stack": "^7.8.10",
     "@rnmapbox/maps": "^10.3.0",
     "@tanstack/react-query": "^5.100.14",
+    "@tanstack/react-query-devtools": "^5.108.7",
     "axios": "^1.15.1",
     "cors": "^2.8.6",
     "date-fns": "^4.1.0",
@@ -41,6 +43,7 @@
     "memo": "^1.0.1",
     "react": "19.2.0",
     "react-dom": "19.2.0",
+    "react-hook-form": "^7.93.0",
     "react-native": "0.83.6",
     "react-native-animatable": "^1.4.0",
     "react-native-calendars": "^1.1314.0",
@@ -53,7 +56,8 @@
     "react-native-worklets": "0.7.4",
     "socket.io": "^4.8.3",
     "socket.io-client": "^4.8.3",
-    "uniroomie-design-system": "^0.1.1"
+    "uniroomie-design-system": "^0.1.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/mapbox-gl": "^3.4.1",

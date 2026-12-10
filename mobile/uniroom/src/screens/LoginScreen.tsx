@@ -1,5 +1,5 @@
 import { palette } from '../theme/palette';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
     ActivityIndicator,
     KeyboardAvoidingView,
@@ -25,7 +25,10 @@ import { useTheme } from '../context/ThemeContext';
 import ThemeToggleButton from '../components/ThemeToggleButton';
 import { API_BASE_URL } from '../config';
 import { useMutation } from '@tanstack/react-query';
-import { validarEmailCliente } from '../utils/validation';
+import { Controller, useForm } from 'react-hook-form';
+import type { FieldErrors } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { loginSchema, type LoginFormValues } from '../forms/schemas/login';
 import { useMotionConfig } from '../hooks/useMotionConfig';
 import { FadeInView } from '../components/motion/FadeInView';
 import { AnimatedPressable } from '../components/motion/AnimatedPressable';
@@ -55,16 +58,28 @@ const getUserRole = (payload: any) => {
 };
 
 export default function LoginScreen({ navigation }: any) {
-    const [email, setEmail] = useState('');
-    const [password, setPassword] = useState('');
     const [showPassword, setShowPassword] = useState(false);
     const [errorMessage, setErrorMessage] = useState('');
-    const [fieldErrors, setFieldErrors] = useState<{ email?: string; password?: string }>({});
     const [authenticatedUser, setAuthenticatedUser] = useState<AuthenticatedUser | null>(null);
     const [isEmailFocused, setIsEmailFocused] = useState(false);
     const [isPasswordFocused, setIsPasswordFocused] = useState(false);
     const [failedAttempts, setFailedAttempts] = useState(0);
     const [lockoutSeconds, setLockoutSeconds] = useState(0);
+
+    const emailInputRef = useRef<TextInput>(null);
+    const passwordInputRef = useRef<TextInput>(null);
+
+    const {
+        control,
+        handleSubmit,
+        setError,
+        clearErrors,
+        formState: { errors },
+    } = useForm<LoginFormValues>({
+        resolver: zodResolver(loginSchema),
+        mode: 'onBlur',
+        defaultValues: { email: '', password: '' },
+    });
 
     const { colors, isDark } = useTheme();
     const { reduceMotion, springSnappy } = useMotionConfig();
@@ -137,31 +152,16 @@ export default function LoginScreen({ navigation }: any) {
         checkSession();
     }, []);
 
-    const validateFields = (): boolean => {
-        const errors: { email?: string; password?: string } = {};
-        const emailErr = validarEmailCliente(email);
-        if (emailErr) {
-            errors.email = emailErr;
-        }
-
-        if (!password) {
-            errors.password = 'Ingresa tu contraseña';
-        }
-
-        setFieldErrors(errors);
-        return Object.keys(errors).length === 0;
-    };
-
     const loginMutation = useMutation({
-        mutationFn: async () => {
-            const cleanEmail = email.trim().toLowerCase();
+        mutationFn: async (values: LoginFormValues) => {
+            const cleanEmail = values.email.trim().toLowerCase();
             console.log("[Login] Intentando login en:", loginEndpoint);
             const response = await fetch(loginEndpoint, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json'
                 },
-                body: JSON.stringify({ email: cleanEmail, password })
+                body: JSON.stringify({ email: cleanEmail, password: values.password })
             });
 
             console.log("[Login] Respuesta recibida con status:", response.status);
@@ -198,30 +198,30 @@ export default function LoginScreen({ navigation }: any) {
 
             return { needsVerification: false, name, role, userId, token };
         },
-        onSuccess: (data: any) => {
+        onSuccess: (data: any, variables) => {
             setFailedAttempts(0);
             setLockoutSeconds(0);
             if (data?.needsVerification) {
                 navigation.navigate('VerificarEmail', {
                     email: data.email,
                     fromLogin: true,
-                    password: password
+                    password: variables.password
                 });
                 return;
             }
             navigation.replace("Navigator", { userId: data.userId, token: data.token });
             setAuthenticatedUser({ name: data.name, role: data.role });
         },
-        onError: (error: any) => {
+        onError: (error: any, variables) => {
             console.error("[Login] Error capturado:", error);
             const errorData = error?.message || '';
             const field = error?.field;
 
             if (errorData.includes('needsVerification') || errorData.includes('verificar')) {
                 navigation.navigate('VerificarEmail', { 
-                    email: email.trim().toLowerCase(),
+                    email: variables.email.trim().toLowerCase(),
                     fromLogin: true,
-                    password: password
+                    password: variables.password
                 });
                 return;
             }
@@ -229,7 +229,7 @@ export default function LoginScreen({ navigation }: any) {
             if (error?.status === 429 || error?.locked) {
                 const waitSecs = error?.retryAfterSeconds || 15;
                 setLockoutSeconds(waitSecs);
-                setFieldErrors({});
+                clearErrors();
                 setAuthenticatedUser(null);
                 return;
             }
@@ -239,20 +239,18 @@ export default function LoginScreen({ navigation }: any) {
 
             if (nextAttempts >= 5) {
                 setLockoutSeconds(15);
-                setFieldErrors({});
+                clearErrors();
                 setAuthenticatedUser(null);
                 return;
             }
 
             if (field === 'email') {
-                setFieldErrors(prev => ({ ...prev, email: errorData }));
+                setError('email', { type: 'server', message: errorData });
             } else if (field === 'password') {
-                setFieldErrors(prev => ({ ...prev, password: 'Contraseña incorrecta' }));
+                setError('password', { type: 'server', message: 'Contraseña incorrecta' });
             } else if (field === 'credentials') {
-                setFieldErrors({
-                    email: 'Correo o contraseña incorrectos',
-                    password: 'Contraseña incorrecta'
-                });
+                setError('email', { type: 'server', message: 'Correo o contraseña incorrectos' });
+                setError('password', { type: 'server', message: 'Contraseña incorrecta' });
             }
 
             setAuthenticatedUser(null);
@@ -261,15 +259,22 @@ export default function LoginScreen({ navigation }: any) {
         }
     });
 
-    const handleLogin = () => {
+    const onSubmit = (values: LoginFormValues) => {
         if (lockoutSeconds > 0) return;
         setErrorMessage('');
-        if (!validateFields()) {
-            triggerErrorShake();
-            return;
-        }
-        loginMutation.mutate();
+        loginMutation.mutate(values);
     };
+
+    const onInvalid = (formErrors: FieldErrors<LoginFormValues>) => {
+        triggerErrorShake();
+        if (formErrors.email) {
+            emailInputRef.current?.focus();
+        } else if (formErrors.password) {
+            passwordInputRef.current?.focus();
+        }
+    };
+
+    const handleLogin = handleSubmit(onSubmit, onInvalid);
 
     return (
         <KeyboardAvoidingView
@@ -295,12 +300,12 @@ export default function LoginScreen({ navigation }: any) {
                             styles.inputContainer,
                             {
                                 backgroundColor: colors.cardBackground,
-                                borderColor: fieldErrors.email
+                                borderColor: errors.email
                                     ? colors.error
                                     : isEmailFocused
                                     ? colors.buttonMain
                                     : colors.border,
-                                borderWidth: fieldErrors.email || isEmailFocused ? 2 : 1,
+                                borderWidth: errors.email || isEmailFocused ? 2 : 1,
                                 shadowColor: isEmailFocused ? colors.buttonMain : 'transparent',
                                 shadowOpacity: isEmailFocused ? 0.14 : 0,
                                 shadowRadius: 8,
@@ -308,43 +313,44 @@ export default function LoginScreen({ navigation }: any) {
                             },
                             emailContainerAnimStyle,
                         ]}>
-                            <TextInput
-                                style={[styles.inputField, { color: colors.textPrimary }]}
-                                placeholder="Correo electrónico"
-                                accessibilityLabel="Correo electrónico"
-                                placeholderTextColor={colors.textSecondary}
-                                keyboardType="email-address"
-                                autoCapitalize="none"
-                                autoCorrect={false}
-                                maxLength={254}
-                                value={email}
-                                onChangeText={(text) => {
-                                    setEmail(text);
-                                    if (fieldErrors.email) {
-                                        setFieldErrors(prev => ({ ...prev, email: undefined }));
-                                    }
-                                    if (errorMessage) setErrorMessage('');
-                                }}
-                                editable={!loginMutation.isPending && lockoutSeconds === 0}
-                                onFocus={() => setIsEmailFocused(true)}
-                                onBlur={() => {
-                                    setIsEmailFocused(false);
-                                    if (email.trim()) {
-                                        const err = validarEmailCliente(email);
-                                        if (err) setFieldErrors(prev => ({ ...prev, email: err }));
-                                    }
-                                }}
+                            <Controller
+                                control={control}
+                                name="email"
+                                render={({ field: { onChange, onBlur, value } }) => (
+                                    <TextInput
+                                        ref={emailInputRef}
+                                        style={[styles.inputField, { color: colors.textPrimary }]}
+                                        placeholder="Correo electrónico"
+                                        accessibilityLabel="Correo electrónico"
+                                        placeholderTextColor={colors.textSecondary}
+                                        keyboardType="email-address"
+                                        autoCapitalize="none"
+                                        autoCorrect={false}
+                                        maxLength={254}
+                                        value={value}
+                                        onChangeText={(text) => {
+                                            onChange(text);
+                                            if (errorMessage) setErrorMessage('');
+                                        }}
+                                        editable={!loginMutation.isPending && lockoutSeconds === 0}
+                                        onFocus={() => setIsEmailFocused(true)}
+                                        onBlur={() => {
+                                            setIsEmailFocused(false);
+                                            onBlur();
+                                        }}
+                                    />
+                                )}
                             />
-                            {fieldErrors.email && (
+                            {errors.email && (
                                 <View style={styles.eyeIconContainer}>
                                     <Ionicons name="alert-circle" size={20} color={colors.error} />
                                 </View>
                             )}
                         </Animated.View>
-                        {fieldErrors.email ? (
+                        {errors.email?.message ? (
                             <FadeInView duration={160} translateY={4} style={styles.fieldErrorRow} accessibilityLiveRegion="polite">
                                 <Ionicons name="information-circle-outline" size={15} color={colors.error} />
-                                <Text style={[styles.fieldErrorText, { color: colors.error }]}>{fieldErrors.email}</Text>
+                                <Text style={[styles.fieldErrorText, { color: colors.error }]}>{errors.email.message}</Text>
                             </FadeInView>
                         ) : null}
                     </FadeInView>
@@ -355,12 +361,12 @@ export default function LoginScreen({ navigation }: any) {
                             styles.inputContainer, 
                             { 
                                 backgroundColor: colors.cardBackground, 
-                                borderColor: fieldErrors.password
+                                borderColor: errors.password
                                     ? colors.error
                                     : isPasswordFocused
                                     ? colors.buttonMain
                                     : colors.border,
-                                borderWidth: fieldErrors.password || isPasswordFocused ? 2 : 1,
+                                borderWidth: errors.password || isPasswordFocused ? 2 : 1,
                                 shadowColor: isPasswordFocused ? colors.buttonMain : 'transparent',
                                 shadowOpacity: isPasswordFocused ? 0.14 : 0,
                                 shadowRadius: 8,
@@ -368,26 +374,31 @@ export default function LoginScreen({ navigation }: any) {
                             },
                             passwordContainerAnimStyle,
                         ]}>
-                            <TextInput
-                                style={[styles.inputField, { color: colors.textPrimary }]}
-                                placeholderTextColor={colors.textSecondary}
-                                placeholder="Contraseña"
-                                accessibilityLabel="Contraseña"
-                                secureTextEntry={!showPassword}
-                                maxLength={128}
-                                value={password}
-                                onChangeText={(text) => {
-                                    setPassword(text);
-                                    if (fieldErrors.password) {
-                                        setFieldErrors(prev => ({ ...prev, password: undefined }));
-                                    }
-                                    if (errorMessage) setErrorMessage('');
-                                }}
-                                editable={!loginMutation.isPending && lockoutSeconds === 0}
-                                onFocus={() => setIsPasswordFocused(true)}
-                                onBlur={() => {
-                                    setIsPasswordFocused(false);
-                                }}
+                            <Controller
+                                control={control}
+                                name="password"
+                                render={({ field: { onChange, onBlur, value } }) => (
+                                    <TextInput
+                                        ref={passwordInputRef}
+                                        style={[styles.inputField, { color: colors.textPrimary }]}
+                                        placeholderTextColor={colors.textSecondary}
+                                        placeholder="Contraseña"
+                                        accessibilityLabel="Contraseña"
+                                        secureTextEntry={!showPassword}
+                                        maxLength={128}
+                                        value={value}
+                                        onChangeText={(text) => {
+                                            onChange(text);
+                                            if (errorMessage) setErrorMessage('');
+                                        }}
+                                        editable={!loginMutation.isPending && lockoutSeconds === 0}
+                                        onFocus={() => setIsPasswordFocused(true)}
+                                        onBlur={() => {
+                                            setIsPasswordFocused(false);
+                                            onBlur();
+                                        }}
+                                    />
+                                )}
                             />
                             <TouchableOpacity
                                 onPress={() => setShowPassword(!showPassword)}
@@ -395,13 +406,13 @@ export default function LoginScreen({ navigation }: any) {
                                 accessibilityRole="button"
                                 accessibilityLabel={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
                             >
-                                <Ionicons name={showPassword ? "eye-off-outline" : "eye-outline"} size={22} color={fieldErrors.password ? colors.error : colors.textSecondary} />
+                                <Ionicons name={showPassword ? "eye-off-outline" : "eye-outline"} size={22} color={errors.password ? colors.error : colors.textSecondary} />
                             </TouchableOpacity>
                         </Animated.View>
-                        {fieldErrors.password ? (
+                        {errors.password?.message ? (
                             <FadeInView duration={160} translateY={4} style={styles.fieldErrorRow} accessibilityLiveRegion="polite">
                                 <Ionicons name="information-circle-outline" size={15} color={colors.error} />
-                                <Text style={[styles.fieldErrorText, { color: colors.error }]}>{fieldErrors.password}</Text>
+                                <Text style={[styles.fieldErrorText, { color: colors.error }]}>{errors.password.message}</Text>
                             </FadeInView>
                         ) : null}
                     </FadeInView>
@@ -414,6 +425,8 @@ export default function LoginScreen({ navigation }: any) {
                             ]}
                             onPress={handleLogin}
                             disabled={loginMutation.isPending || lockoutSeconds > 0}
+                            accessibilityRole="button"
+                            accessibilityState={{ disabled: loginMutation.isPending || lockoutSeconds > 0, busy: loginMutation.isPending }}
                             accessibilityLabel="Iniciar sesión"
                         >
                             {loginMutation.isPending ? (

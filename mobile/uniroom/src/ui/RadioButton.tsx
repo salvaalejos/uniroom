@@ -1,6 +1,7 @@
 import React from 'react';
 import { Pressable, StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
 import { useTheme } from '../context/ThemeContext';
+import type { WebRadioButtonProps } from './designSystem';
 import { fonts } from './tokens';
 
 export interface RadioButtonProps {
@@ -10,7 +11,7 @@ export interface RadioButtonProps {
     value?: string;
     checked?: boolean;
     disabled?: boolean;
-    onChange?: (value: string, event?: any) => void;
+    onChange?: WebRadioButtonProps['onChange'];
     style?: StyleProp<ViewStyle>;
 }
 

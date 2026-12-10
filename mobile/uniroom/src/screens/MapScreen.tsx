@@ -6,7 +6,6 @@ import { useState, useEffect, useRef, useMemo } from "react";
 import Mapbox from "@rnmapbox/maps";
 import * as Location from "expo-location";
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
-import { useQuery } from "@tanstack/react-query";
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -19,7 +18,7 @@ import Animated, {
 
 // Componentes extra
 import FiltrosModal from "./FiltrosModal";
-import { obtenerInmueblesMapa } from '../services/api';
+import { useInmueblesMapa } from '../features/inmuebles/hooks/useInmueblesMapa';
 import { useMotionConfig } from '../hooks/useMotionConfig';
 import { AnimatedPressable } from '../components/motion/AnimatedPressable';
 import { FadeInView } from '../components/motion/FadeInView';
@@ -50,6 +49,31 @@ const getDistancia = (lat2: number, lon2: number) => {
             Math.cos(TEC_ITM.latitude * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * 
             Math.sin(dLon/2) * Math.sin(dLon/2);
   return (R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a))).toFixed(1);
+};
+
+const transformInmuebles = (data: any) => {
+  if (!data || data.error || !Array.isArray(data)) return [];
+  return data.map((item: any) => {
+    const total = item.calificaciones?.reduce((acc: number, c: any) => acc + c.calificacion, 0) || 0;
+    const media = item.imagenes?.map((img: any) => {
+      const isVideo = img.imagen.match(/\.(mp4|mov|avi|wmv)$/i);
+      return { tipo: isVideo ? "video" : "imagen", src: { uri: img.imagen.startsWith('http') ? img.imagen : `${API_BASE_URL}${img.imagen}` } };
+    }) || [];
+    let fotoUrl = item.arrendador?.foto;
+    if (fotoUrl && !fotoUrl.startsWith('http')) fotoUrl = `${API_BASE_URL}${fotoUrl}`;
+    return {
+      ...item,
+      anfitrion: item.arrendador ? `${item.arrendador.nombre} ${item.arrendador.apellidos}` : "Anónimo",
+      fotoAnfitrion: fotoUrl ? { uri: fotoUrl } : null,
+      contacto: item.arrendador?.numero_contacto || "Sin contacto",
+      ubicacion: `Morelia, Mich. (a ${getDistancia(Number(item.direccion_latitud), Number(item.direccion_longitud))} km)`,
+      media,
+      promedio: item.calificaciones?.length > 0 ? total / item.calificaciones.length : 0,
+      calificacion: item.calificaciones?.length > 0 ? (total / item.calificaciones.length).toFixed(1) : "0",
+      opiniones: item.calificaciones?.length || 0,
+      distancia: parseFloat(getDistancia(Number(item.direccion_latitud), Number(item.direccion_longitud)))
+    };
+  });
 };
 
 export default function MapScreen({ route, navigation }: any) {
@@ -105,41 +129,11 @@ export default function MapScreen({ route, navigation }: any) {
     });
   }, []);
 
-  const fetchInmueblesFn = async () => {
-    let data;
-    try {
-        data = await obtenerInmueblesMapa(filtrosActivos);
-    } catch (error) {
-        data = [];
-    }
-    if (!data || data.error || !Array.isArray(data)) data = [];
-    return data.map((item: any) => {
-      const total = item.calificaciones?.reduce((acc: number, c: any) => acc + c.calificacion, 0) || 0;
-      const media = item.imagenes?.map((img: any) => {
-        const isVideo = img.imagen.match(/\.(mp4|mov|avi|wmv)$/i);
-        return { tipo: isVideo ? "video" : "imagen", src: { uri: img.imagen.startsWith('http') ? img.imagen : `${API_BASE_URL}${img.imagen}` } };
-      }) || [];
-      let fotoUrl = item.arrendador?.foto;
-      if (fotoUrl && !fotoUrl.startsWith('http')) fotoUrl = `${API_BASE_URL}${fotoUrl}`;
-      return {
-        ...item,
-        anfitrion: item.arrendador ? `${item.arrendador.nombre} ${item.arrendador.apellidos}` : "Anónimo",
-        fotoAnfitrion: fotoUrl ? { uri: fotoUrl } : null,
-        contacto: item.arrendador?.numero_contacto || "Sin contacto",
-        ubicacion: `Morelia, Mich. (a ${getDistancia(Number(item.direccion_latitud), Number(item.direccion_longitud))} km)`,
-        media,
-        promedio: item.calificaciones?.length > 0 ? total / item.calificaciones.length : 0,
-        calificacion: item.calificaciones?.length > 0 ? (total / item.calificaciones.length).toFixed(1) : "0",
-        opiniones: item.calificaciones?.length || 0,
-        distancia: parseFloat(getDistancia(Number(item.direccion_latitud), Number(item.direccion_longitud)))
-      };
-    });
-  };
-
-  const { data: inmuebles = [], isLoading: cargando } = useQuery({
-    queryKey: ['inmueblesMapa', filtrosActivos],
-    queryFn: fetchInmueblesFn,
-  });
+  const { data: rawInmuebles = [], isLoading: cargando } = useInmueblesMapa(filtrosActivos);
+  const inmuebles = useMemo(
+    () => transformInmuebles(Array.isArray(rawInmuebles) ? rawInmuebles : []),
+    [rawInmuebles]
+  );
 
   useEffect(() => {
     if (mapaListo && cameraRef.current) {

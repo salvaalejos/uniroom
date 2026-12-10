@@ -18,7 +18,9 @@ import { ThemeProvider, useTheme } from './src/context/ThemeContext';
 import { NotificationProvider } from './src/context/NotificationContext';
 import { AlertProvider } from './src/context/AlertContext';
 import { useFonts, Poppins_400Regular, Poppins_500Medium, Poppins_600SemiBold, Poppins_700Bold } from '@expo-google-fonts/poppins';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { queryClient } from './src/query/queryClient';
+import { LiveAnnouncer } from './src/accessibility/LiveAnnouncer';
 
 // Polyfill para fontFamily global (hack funcional en RN)
 const FONT_BY_WEIGHT: Record<string, string> = {
@@ -49,9 +51,6 @@ if (oldTextRender) {
     };
 }
 
-const queryClient = new QueryClient();
-
-// Crea el Stack
 const Stack = createNativeStackNavigator();
 
 function MainApp() {
@@ -157,6 +156,7 @@ function MainApp() {
                 </Stack.Navigator>
                 <View style={{height: 50, backgroundColor: colors.background}}>
                 </View>
+                <LiveAnnouncer />
             </NavigationContainer>
         </NotificationProvider>
     );

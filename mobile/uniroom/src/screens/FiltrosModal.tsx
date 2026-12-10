@@ -1,6 +1,8 @@
 import { palette } from '../theme/palette';
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, ScrollView, TextInput, Modal, Dimensions, Platform } from 'react-native';
+import { Controller, useForm, useWatch } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import Animated, {
     useSharedValue,
@@ -11,6 +13,11 @@ import Animated, {
 import { useTheme } from '../context/ThemeContext';
 import { useMotionConfig } from '../hooks/useMotionConfig';
 import { AnimatedPressable } from '../components/motion/AnimatedPressable';
+import {
+    filtrosInmuebleDefaultValues,
+    filtrosInmuebleSchema,
+    type FiltrosInmuebleFormValues,
+} from '../forms/schemas/filtrosInmueble';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
@@ -35,46 +42,57 @@ const RESTRICCIONES_ICONS: Record<string, string> = {
 const SERVICIOS_DISPONIBLES = Object.keys(SERVICIOS_ICONS);
 const RESTRICCIONES_LISTA = Object.keys(RESTRICCIONES_ICONS);
 
+const getInitialValues = (initialFilters?: any): FiltrosInmuebleFormValues => ({
+    precioMax: initialFilters?.precioMax === 99999
+        ? ''
+        : initialFilters?.precioMax != null
+            ? String(initialFilters.precioMax)
+            : '',
+    distanciaChip: initialFilters?.distanciaMax || 5,
+    distanciaManual: '',
+    servicios: initialFilters?.servicios ? [...initialFilters.servicios] : [],
+    restricciones: initialFilters?.restricciones ? [...initialFilters.restricciones] : [],
+    calificacionMin: initialFilters?.calificacionMin || 0,
+});
+
 export default function FiltrosModal({ visible, onApply, onClose, initialFilters }: any) {
-    const [precioMax, setPrecioMax] = useState('');
-    const [distanciaChip, setDistanciaChip] = useState(5);
-    const [distanciaManual, setDistanciaManual] = useState('');
-    const [servicios, setServicios] = useState<string[]>([]);
-    const [restricciones, setRestricciones] = useState<string[]>([]);
-    const [estrellasMin, setEstrellasMin] = useState(0);
     const [isPrecioFocused, setIsPrecioFocused] = useState(false);
     const [isDistanciaFocused, setIsDistanciaFocused] = useState(false);
 
     const { colors, isDark } = useTheme();
     const { reduceMotion, springSmooth, timingFast } = useMotionConfig();
 
+    const {
+        control,
+        formState: { errors },
+        handleSubmit,
+        reset,
+        setValue,
+    } = useForm<FiltrosInmuebleFormValues>({
+        resolver: zodResolver(filtrosInmuebleSchema),
+        defaultValues: filtrosInmuebleDefaultValues,
+        mode: 'onSubmit',
+    });
+
+    const distanciaChip = useWatch({ control, name: 'distanciaChip' }) ?? 5;
+    const distanciaManual = useWatch({ control, name: 'distanciaManual' }) ?? '';
+    const servicios = useWatch({ control, name: 'servicios' }) ?? [];
+    const restricciones = useWatch({ control, name: 'restricciones' }) ?? [];
+    const estrellasMin = useWatch({ control, name: 'calificacionMin' }) ?? 0;
+
     const overlayOpacity = useSharedValue(0);
     const sheetTranslateY = useSharedValue(reduceMotion ? 0 : SCREEN_HEIGHT * 0.25);
 
     useEffect(() => {
-        if (visible && initialFilters) {
-            setPrecioMax(initialFilters.precioMax === 99999 ? '' : initialFilters.precioMax?.toString() || '');
-            setDistanciaChip(initialFilters.distanciaMax || 5);
-            setServicios(initialFilters.servicios || []);
-            setRestricciones(initialFilters.restricciones || []);
-            setEstrellasMin(initialFilters.calificacionMin || 0);
-        } else if (visible && !initialFilters) {
-            setPrecioMax('');
-            setDistanciaChip(5);
-            setDistanciaManual('');
-            setServicios([]);
-            setRestricciones([]);
-            setEstrellasMin(0);
-        }
-
         if (visible) {
+            reset(getInitialValues(initialFilters));
             overlayOpacity.value = withTiming(1, timingFast);
             sheetTranslateY.value = reduceMotion ? 0 : withSpring(0, springSmooth);
         } else {
             overlayOpacity.value = 0;
             sheetTranslateY.value = reduceMotion ? 0 : SCREEN_HEIGHT * 0.25;
         }
-    }, [visible, initialFilters, reduceMotion, springSmooth, timingFast]);
+    }, [visible, initialFilters, reduceMotion, springSmooth, timingFast, reset]);
 
     const overlayAnimatedStyle = useAnimatedStyle(() => ({
         opacity: overlayOpacity.value,
@@ -84,23 +102,31 @@ export default function FiltrosModal({ visible, onApply, onClose, initialFilters
         transform: [{ translateY: reduceMotion ? 0 : sheetTranslateY.value }],
     }));
 
-    const handleApply = () => {
-        const distFinal = distanciaManual !== '' ? parseFloat(distanciaManual) : distanciaChip;
+    const handleApply = handleSubmit((values) => {
+        const distFinal = values.distanciaManual !== ''
+            ? parseFloat(values.distanciaManual)
+            : values.distanciaChip;
         onApply({
-            precioMax: precioMax ? parseInt(precioMax) : 99999,
+            precioMax: values.precioMax !== '' ? parseInt(values.precioMax, 10) : 99999,
             distanciaMax: distFinal,
-            servicios,
-            restricciones,
-            calificacionMin: estrellasMin,
+            servicios: values.servicios,
+            restricciones: values.restricciones,
+            calificacionMin: values.calificacionMin,
         });
+    });
+
+    const toggleServicio = (servicio: string) => {
+        const next = servicios.includes(servicio)
+            ? servicios.filter((item) => item !== servicio)
+            : [...servicios, servicio];
+        setValue('servicios', next, { shouldDirty: true, shouldValidate: true });
     };
 
-    const toggleServicio = (s: string) => {
-        setServicios(prev => prev.includes(s) ? prev.filter(i => i !== s) : [...prev, s]);
-    };
-
-    const toggleRestriccion = (r: string) => {
-        setRestricciones(prev => prev.includes(r) ? prev.filter(i => i !== r) : [...prev, r]);
+    const toggleRestriccion = (restriccion: string) => {
+        const next = restricciones.includes(restriccion)
+            ? restricciones.filter((item) => item !== restriccion)
+            : [...restricciones, restriccion];
+        setValue('restricciones', next, { shouldDirty: true, shouldValidate: true });
     };
 
     return (
@@ -135,29 +161,50 @@ export default function FiltrosModal({ visible, onApply, onClose, initialFilters
                     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
                         {/* Precio Máximo */}
                         <Text style={[styles.label, { color: colors.textPrimary }]}>Precio Máximo (MXN)</Text>
-                        <View
-                            style={[
-                                styles.inputContainer,
-                                {
-                                    backgroundColor: colors.cardBackground,
-                                    borderColor: isPrecioFocused ? colors.buttonMain : colors.border,
-                                    borderWidth: isPrecioFocused ? 2 : 1,
-                                },
-                            ]}
-                        >
-                            <Text style={[styles.currencySymbol, { color: colors.textSecondary }]}>$</Text>
-                            <TextInput
-                                style={[styles.input, { color: colors.textPrimary }]}
-                                placeholder="Ej: 4500"
-                                accessibilityLabel="Precio máximo en pesos mexicanos"
-                                placeholderTextColor={colors.textSecondary}
-                                keyboardType="numeric"
-                                value={precioMax}
-                                onChangeText={setPrecioMax}
-                                onFocus={() => setIsPrecioFocused(true)}
-                                onBlur={() => setIsPrecioFocused(false)}
-                            />
-                        </View>
+                        <Controller
+                            control={control}
+                            name="precioMax"
+                            render={({ field: { onBlur, onChange, value } }) => (
+                                <View
+                                    style={[
+                                        styles.inputContainer,
+                                        {
+                                            backgroundColor: colors.cardBackground,
+                                            borderColor: errors.precioMax
+                                                ? colors.error
+                                                : isPrecioFocused
+                                                    ? colors.buttonMain
+                                                    : colors.border,
+                                            borderWidth: isPrecioFocused ? 2 : 1,
+                                        },
+                                    ]}
+                                >
+                                    <Text style={[styles.currencySymbol, { color: colors.textSecondary }]}>$</Text>
+                                    <TextInput
+                                        style={[styles.input, { color: colors.textPrimary }]}
+                                        placeholder="Ej: 4500"
+                                        accessibilityLabel="Precio máximo en pesos mexicanos"
+                                        placeholderTextColor={colors.textSecondary}
+                                        keyboardType="numeric"
+                                        value={value}
+                                        onChangeText={onChange}
+                                        onFocus={() => setIsPrecioFocused(true)}
+                                        onBlur={() => {
+                                            setIsPrecioFocused(false);
+                                            onBlur();
+                                        }}
+                                    />
+                                </View>
+                            )}
+                        />
+                        {errors.precioMax?.message ? (
+                            <Text
+                                style={[styles.errorText, { color: colors.error }]}
+                                accessibilityLiveRegion="polite"
+                            >
+                                {errors.precioMax.message}
+                            </Text>
+                        ) : null}
 
                         {/* Distancia */}
                         <Text style={[styles.label, { color: colors.textPrimary }]}>Distancia máxima al Tec</Text>
@@ -178,10 +225,10 @@ export default function FiltrosModal({ visible, onApply, onClose, initialFilters
                                         ]}
                                         onPress={() => {
                                             if (activo) {
-                                                setDistanciaChip(5);
+                                                setValue('distanciaChip', 5, { shouldDirty: true });
                                             } else {
-                                                setDistanciaChip(d);
-                                                setDistanciaManual('');
+                                                setValue('distanciaChip', d, { shouldDirty: true });
+                                                setValue('distanciaManual', '', { shouldDirty: true });
                                             }
                                         }}
                                     >
@@ -195,26 +242,47 @@ export default function FiltrosModal({ visible, onApply, onClose, initialFilters
 
                         <View style={styles.manualContainer}>
                             <Text style={[styles.manualLabel, { color: colors.textSecondary }]}>O escribe km:</Text>
-                            <TextInput
-                                style={[
-                                    styles.inputManual,
-                                    {
-                                        backgroundColor: colors.cardBackground,
-                                        color: colors.textPrimary,
-                                        borderColor: isDistanciaFocused || distanciaManual !== '' ? colors.buttonMain : colors.border,
-                                        borderWidth: isDistanciaFocused ? 2 : 1,
-                                    },
-                                ]}
-                                placeholder="1.5 km"
-                                accessibilityLabel="Distancia personalizada en kilómetros"
-                                placeholderTextColor={colors.textSecondary}
-                                keyboardType="numeric"
-                                value={distanciaManual}
-                                onChangeText={setDistanciaManual}
-                                onFocus={() => setIsDistanciaFocused(true)}
-                                onBlur={() => setIsDistanciaFocused(false)}
+                            <Controller
+                                control={control}
+                                name="distanciaManual"
+                                render={({ field: { onBlur, onChange, value } }) => (
+                                    <TextInput
+                                        style={[
+                                            styles.inputManual,
+                                            {
+                                                backgroundColor: colors.cardBackground,
+                                                color: colors.textPrimary,
+                                                borderColor: errors.distanciaManual
+                                                    ? colors.error
+                                                    : isDistanciaFocused || value !== ''
+                                                        ? colors.buttonMain
+                                                        : colors.border,
+                                                borderWidth: isDistanciaFocused ? 2 : 1,
+                                            },
+                                        ]}
+                                        placeholder="1.5 km"
+                                        accessibilityLabel="Distancia personalizada en kilómetros"
+                                        placeholderTextColor={colors.textSecondary}
+                                        keyboardType="numeric"
+                                        value={value}
+                                        onChangeText={onChange}
+                                        onFocus={() => setIsDistanciaFocused(true)}
+                                        onBlur={() => {
+                                            setIsDistanciaFocused(false);
+                                            onBlur();
+                                        }}
+                                    />
+                                )}
                             />
                         </View>
+                        {errors.distanciaManual?.message ? (
+                            <Text
+                                style={[styles.errorText, { color: colors.error }]}
+                                accessibilityLiveRegion="polite"
+                            >
+                                {errors.distanciaManual.message}
+                            </Text>
+                        ) : null}
 
                         {/* Calificación Mínima */}
                         <Text style={[styles.label, { color: colors.textPrimary }]}>Calificación mínima</Text>
@@ -233,7 +301,11 @@ export default function FiltrosModal({ visible, onApply, onClose, initialFilters
                                             { backgroundColor: colors.cardBackground, borderColor: colors.border },
                                             activo && { backgroundColor: colors.buttonMain, borderColor: colors.buttonMain },
                                         ]}
-                                        onPress={() => setEstrellasMin(prev => prev === s ? 0 : s)}
+                                        onPress={() => setValue(
+                                            'calificacionMin',
+                                            estrellasMin === s ? 0 : s,
+                                            { shouldDirty: true, shouldValidate: true },
+                                        )}
                                     >
                                         <View style={styles.starContainer}>
                                             <Text style={[styles.chipText, { color: colors.textSecondary }, activo && styles.whiteText]}>
@@ -346,6 +418,7 @@ const styles = StyleSheet.create({
     manualContainer: { marginTop: 14, flexDirection: 'row', alignItems: 'center', gap: 12 },
     manualLabel: { fontSize: 14, fontWeight: '500' },
     inputManual: { width: 100, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 10, borderWidth: 1, textAlign: 'center', fontSize: 14, fontWeight: '600' },
+    errorText: { fontSize: 12, marginTop: 6 },
     cardsGrid: {
         flexDirection: 'row',
         flexWrap: 'wrap',

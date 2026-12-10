@@ -12,6 +12,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage"
 import { API_BASE_URL } from "../config"
 import { getMediaUri } from "../utils/getMediaUri"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
+import { queryKeys } from "../query/keys"
 import Animated, {
     useSharedValue,
     useAnimatedStyle,
@@ -68,7 +69,7 @@ const InmuebleScreen = ({ visible: propVisible, onClose: propOnClose, inmueble: 
     }))
 
     const { data: permisoData, refetch: refetchPermiso } = useQuery({
-        queryKey: ['permisoRenta', inmueble?.id_inmueble],
+        queryKey: queryKeys.inmuebles.permiso(inmueble?.id_inmueble ?? 0),
         queryFn: () => obtenerInmueble(inmueble!.id_inmueble),
         enabled: !!inmueble?.id_inmueble,
         staleTime: 0,
@@ -93,8 +94,8 @@ const InmuebleScreen = ({ visible: propVisible, onClose: propOnClose, inmueble: 
             }
             setModalCancelarCitaVisible(false)
             await refetchPermiso()
-            queryClient.invalidateQueries({ queryKey: ['permisoRenta', inmueble.id_inmueble] })
-            queryClient.invalidateQueries({ queryKey: ['inmueblesMapa'] })
+            queryClient.invalidateQueries({ queryKey: queryKeys.inmuebles.permiso(inmueble.id_inmueble) })
+            queryClient.invalidateQueries({ queryKey: queryKeys.inmuebles.all })
             Alert.alert(
                 "Solicitud cancelada",
                 "Tu solicitud de cita pendiente fue cancelada. Ya puedes agendar una nueva visita si lo deseas."

@@ -1,5 +1,5 @@
 import { palette } from '../theme/palette';
-import { ScrollView, Text, View, StyleSheet, TextInput, Image, TouchableOpacity, Modal, Dimensions, Alert, ActivityIndicator, Platform, PanResponder, KeyboardAvoidingView } from 'react-native'
+import { ScrollView, Text, View, StyleSheet, Image, TouchableOpacity, Modal, Dimensions, Alert, ActivityIndicator, Platform, PanResponder, KeyboardAvoidingView } from 'react-native'
 import { useState, useRef, useEffect } from 'react'
 import * as ImagePicker from 'expo-image-picker'
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons'
@@ -14,6 +14,18 @@ import { useTheme } from '../context/ThemeContext'
 import { useCustomAlert } from '../context/AlertContext'
 import { API_BASE_URL as API_URL } from '../config'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { Controller, useForm, useWatch } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
+import {
+    getUploadRentaDefaultValues,
+    uploadRentaDefaultValues,
+    uploadRentaSchema,
+    type CuartoAdicional,
+    type HorarioVisita,
+    type Media,
+    type UploadRentaFormValues,
+} from '../forms/schemas/uploadRenta'
+import { Button, Input } from '../ui'
 
 const MAPBOX_TOKEN = process.env.EXPO_PUBLIC_MAPBOX_TOKEN
 Mapbox.setAccessToken(MAPBOX_TOKEN!)
@@ -44,39 +56,6 @@ const REGLAS_ICONS: Record<string, any> = {
 
 const DIAS_SEMANA = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
 const HORAS_PREDEFINIDAS = ["08:00", "09:00", "10:00", "11:00", "12:00", "13:00", "14:00", "15:00", "16:00", "17:00", "18:00", "19:00", "20:00"];
-
-type Media = {
-    uri: string
-    tipo: "foto" | "video"
-    id_imagen?: number
-}
-
-type HorarioVisita = {
-    fecha: string
-    horas: string[]
-}
-
-type CuartoAdicional = {
-    nombre: string
-    precio: string
-    descripcion: string
-}
-
-type Formulario = {
-    titulo: string
-    descripcion: string
-    precio: string
-    ubicacion: string
-    servicios: string[]
-    reglas: string[]
-    medios: Media[]
-    estado: "pendiente" | "publicado"
-    tipoInmueble: string
-    latitud: string
-    longitud: string
-    horariosVisita: HorarioVisita[]
-    cuartosAdicionales: CuartoAdicional[]
-}
 
 const VideoItem = ({ uri, style, useNativeControls = false }: { uri: string, style: any, useNativeControls?: boolean }) => {
     const player = useVideoPlayer(uri, (p) => {
@@ -127,33 +106,39 @@ const Lessor_Renthouse = () => {
         })
     ).current;
 
-    const initialForm: Formulario = {
-        titulo: "",
-        descripcion: "",
-        precio: "",
-        ubicacion: "",
-        servicios: [],
-        reglas: [],
-        medios: [],
-        estado: "pendiente",
-        tipoInmueble: "",
-        latitud: "19.721869",
-        longitud: "-101.185483",
-        horariosVisita: [],
-        cuartosAdicionales: [],
-    };
+    const {
+        control,
+        formState: { errors },
+        getValues,
+        handleSubmit,
+        reset,
+        setValue,
+    } = useForm<UploadRentaFormValues>({
+        resolver: zodResolver(uploadRentaSchema),
+        defaultValues: uploadRentaDefaultValues,
+        mode: 'onSubmit',
+    });
 
-    const [form, setForm] = useState<Formulario>(initialForm)
-    const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
+    const titulo = useWatch({ control, name: 'titulo' }) ?? '';
+    const descripcion = useWatch({ control, name: 'descripcion' }) ?? '';
+    const precio = useWatch({ control, name: 'precio' }) ?? '';
+    const ubicacion = useWatch({ control, name: 'ubicacion' }) ?? '';
+    const servicios = useWatch({ control, name: 'servicios' }) ?? [];
+    const reglas = useWatch({ control, name: 'reglas' }) ?? [];
+    const medios = useWatch({ control, name: 'medios' }) ?? [];
+    const tipoInmueble = useWatch({ control, name: 'tipoInmueble' }) ?? '';
+    const horariosVisita = useWatch({ control, name: 'horariosVisita' }) ?? [];
 
-    const clearUploadError = (key: string) => {
-        if (fieldErrors[key]) {
-            setFieldErrors(prev => {
-                const next = { ...prev };
-                delete next[key];
-                return next;
-            });
-        }
+    const form = {
+        titulo,
+        descripcion,
+        precio,
+        ubicacion,
+        servicios,
+        reglas,
+        medios,
+        tipoInmueble,
+        horariosVisita,
     };
 
     useEffect(() => {
@@ -161,14 +146,28 @@ const Lessor_Renthouse = () => {
             const raw = route.params.inmueble.rawData || route.params.inmueble;
             const lat = parseFloat(raw.direccion_latitud || "19.721869");
             const lng = parseFloat(raw.direccion_longitud || "-101.185483");
-            
+
             const tipoMapInverso: Record<string, string> = {
                 "CASA": "Casa",
                 "DEPA": "Departamento",
                 "CUARTO": "Cuarto"
             };
 
-            setForm({
+            const mediosEditados: Media[] = raw.imagenes?.map((img: any) => {
+                const isVideo = img.imagen.match(/\.(mp4|mov|avi|wmv)$/i);
+                return {
+                    uri: img.imagen.startsWith('http') ? img.imagen : `${API_URL}${img.imagen}`,
+                    tipo: isVideo ? "video" : "foto",
+                    id_imagen: img.id_imagen
+                };
+            }) || [];
+
+            const horariosEditados: HorarioVisita[] = raw.disponibilidad?.map((d: any) => ({
+                fecha: d.fecha,
+                horas: d.horas
+            })) || [];
+
+            reset({
                 titulo: raw.titulo || "",
                 descripcion: raw.descripcion || "",
                 precio: raw.precio_mensual?.toString() || "",
@@ -181,31 +180,22 @@ const Lessor_Renthouse = () => {
                     const id = r.id_restriccion;
                     return REGLAS_OPCIONES[id - 1] || r.nombre;
                 }) || [],
-                medios: raw.imagenes?.map((img: any) => {
-                    const isVideo = img.imagen.match(/\.(mp4|mov|avi|wmv)$/i);
-                    return { 
-                        uri: img.imagen.startsWith('http') ? img.imagen : `${API_URL}${img.imagen}`, 
-                        tipo: isVideo ? "video" : "foto",
-                        id_imagen: img.id_imagen
-                    };
-                }) || [],
+                medios: mediosEditados,
                 estado: raw.estado === "DISPONIBLE" ? "publicado" : "pendiente",
                 tipoInmueble: tipoMapInverso[raw.tipo_inmueble] || "Cuarto",
                 latitud: lat.toString(),
                 longitud: lng.toString(),
-                horariosVisita: raw.disponibilidad?.map((d: any) => ({
-                    fecha: d.fecha,
-                    horas: d.horas
-                })) || [],
+                horariosVisita: horariosEditados,
                 cuartosAdicionales: [],
             });
             setMapaCoords({ latitude: lat, longitude: lng });
-            setIdsBorrados([]); 
+            setIdsBorrados([]);
         } else {
-            setForm(initialForm);
+            reset(getUploadRentaDefaultValues());
+            setMapaCoords({ latitude: 19.721869, longitude: -101.185483 });
             setIdsBorrados([]);
         }
-    }, [route.params?.inmueble]);
+    }, [route.params?.inmueble, reset]);
 
     const [previsualizando, setPrevisualizando] = useState(false)
     const [fechaActivaVisita, setFechaActivaVisita] = useState<string | null>(null)
@@ -221,8 +211,9 @@ const Lessor_Renthouse = () => {
             if (status === 'granted') {
                 const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High })
                 setUserLocation({ lat: loc.coords.latitude, lng: loc.coords.longitude })
-                if (form.latitud === "19.721869") {
-                    setForm(f => ({ ...f, latitud: loc.coords.latitude.toString(), longitud: loc.coords.longitude.toString() }))
+                if (getValues('latitud') === "19.721869") {
+                    setValue('latitud', loc.coords.latitude.toString())
+                    setValue('longitud', loc.coords.longitude.toString())
                     setMapaCoords({ latitude: loc.coords.latitude, longitude: loc.coords.longitude })
                 }
             }
@@ -232,7 +223,7 @@ const Lessor_Renthouse = () => {
     useEffect(() => {
         if (mapaListo && cameraRef.current) {
             cameraRef.current.setCamera({
-                centerCoordinate: [parseFloat(form.longitud), parseFloat(form.latitud)],
+                centerCoordinate: [parseFloat(getValues('longitud')), parseFloat(getValues('latitud'))],
                 zoomLevel: 15,
                 animationDuration: 500,
             })
@@ -249,63 +240,62 @@ const Lessor_Renthouse = () => {
         })
         if (!result.canceled) {
             const nuevos: Media[] = result.assets.map(a => ({ uri: a.uri, tipo }))
-            setForm(f => ({ ...f, medios: [...f.medios, ...nuevos].slice(0, 6) }))
+            setValue('medios', [...getValues('medios'), ...nuevos].slice(0, 6), {
+                shouldDirty: true,
+                shouldValidate: true,
+            })
         }
     }
 
     const eliminarMedia = (index: number) => {
-        const mediaABorrar = form.medios[index];
-        if (mediaABorrar.id_imagen) {
+        const mediosActuales = getValues('medios');
+        const mediaABorrar = mediosActuales[index];
+        if (mediaABorrar?.id_imagen) {
             setIdsBorrados(prev => [...prev, mediaABorrar.id_imagen!]);
         }
-        setForm(f => ({ ...f, medios: f.medios.filter((_, i) => i !== index) }))
+        setValue('medios', mediosActuales.filter((_, i) => i !== index), {
+            shouldDirty: true,
+            shouldValidate: true,
+        })
     }
 
     const toggleItem = (campo: "servicios" | "reglas", item: string) => {
-        setForm(f => ({
-            ...f,
-            [campo]: f[campo].includes(item) ? f[campo].filter(i => i !== item) : [...f[campo], item]
-        }))
+        const actuales = getValues(campo);
+        const next = actuales.includes(item)
+            ? actuales.filter(i => i !== item)
+            : [...actuales, item];
+        setValue(campo, next, { shouldDirty: true, shouldValidate: true })
     }
 
     const agregarFechaVisita = (dateString: string) => {
-        const yaExiste = form.horariosVisita.find(h => h.fecha === dateString)
-        if (!yaExiste) {
-            setForm(f => ({
-                ...f,
-                horariosVisita: [...f.horariosVisita, { fecha: dateString, horas: [] }]
-            }))
-        } else {
-            setForm(f => ({
-                ...f,
-                horariosVisita: f.horariosVisita.filter(h => h.fecha !== dateString)
-            }))
-        }
+        const horariosActuales = getValues('horariosVisita');
+        const yaExiste = horariosActuales.some(h => h.fecha === dateString);
+        const next = yaExiste
+            ? horariosActuales.filter(h => h.fecha !== dateString)
+            : [...horariosActuales, { fecha: dateString, horas: [] }];
+        setValue('horariosVisita', next, { shouldDirty: true, shouldValidate: true })
     }
 
     const agregarHoraAFecha = (fecha: string, hora: string) => {
-        setForm(f => ({
-            ...f,
-            horariosVisita: f.horariosVisita.map(h =>
-                h.fecha === fecha && !h.horas.includes(hora) ? { ...h, horas: [...h.horas, hora].sort() } : h
-            )
-        }))
+        const next = getValues('horariosVisita').map(h =>
+            h.fecha === fecha && !h.horas.includes(hora)
+                ? { ...h, horas: [...h.horas, hora].sort() }
+                : h
+        );
+        setValue('horariosVisita', next, { shouldDirty: true, shouldValidate: true })
     }
 
     const toggleHoraPredefinida = (fecha: string, hora: string) => {
-        setForm(f => {
-            const hObj = f.horariosVisita.find(h => h.fecha === fecha);
-            if (!hObj) return f;
-            const tieneHora = hObj.horas.includes(hora);
-            return {
-                ...f,
-                horariosVisita: f.horariosVisita.map(h =>
-                    h.fecha === fecha
-                        ? { ...h, horas: tieneHora ? h.horas.filter(hr => hr !== hora) : [...h.horas, hora].sort() }
-                        : h
-                )
-            };
-        });
+        const horariosActuales = getValues('horariosVisita');
+        const hObj = horariosActuales.find(h => h.fecha === fecha);
+        if (!hObj) return;
+        const tieneHora = hObj.horas.includes(hora);
+        const next = horariosActuales.map(h =>
+            h.fecha === fecha
+                ? { ...h, horas: tieneHora ? h.horas.filter(hr => hr !== hora) : [...h.horas, hora].sort() }
+                : h
+        );
+        setValue('horariosVisita', next, { shouldDirty: true, shouldValidate: true })
     }
 
     const onTimeConfirm = (date: Date) => {
@@ -318,35 +308,43 @@ const Lessor_Renthouse = () => {
     }
 
     const eliminarHora = (fecha: string, hora: string) => {
-        setForm(f => ({
-            ...f,
-            horariosVisita: f.horariosVisita.map(h =>
-                h.fecha === fecha ? { ...h, horas: h.horas.filter(hr => hr !== hora) } : h
-            )
-        }))
+        const next = getValues('horariosVisita').map(h =>
+            h.fecha === fecha ? { ...h, horas: h.horas.filter(hr => hr !== hora) } : h
+        );
+        setValue('horariosVisita', next, { shouldDirty: true, shouldValidate: true })
     }
 
     const eliminarFechaVisita = (fecha: string) => {
-        setForm(f => ({ ...f, horariosVisita: f.horariosVisita.filter(h => h.fecha !== fecha) }))
+        setValue(
+            'horariosVisita',
+            getValues('horariosVisita').filter(h => h.fecha !== fecha),
+            { shouldDirty: true, shouldValidate: true },
+        )
         if (fechaActivaVisita === fecha) setFechaActivaVisita(null)
     }
 
     const agregarCuarto = () => {
-        setForm(f => ({
-            ...f,
-            cuartosAdicionales: [...f.cuartosAdicionales, { nombre: `Cuarto ${f.cuartosAdicionales.length + 1}`, precio: "", descripcion: "" }]
-        }))
+        const cuartosActuales = getValues('cuartosAdicionales');
+        setValue(
+            'cuartosAdicionales',
+            [...cuartosActuales, { nombre: `Cuarto ${cuartosActuales.length + 1}`, precio: "", descripcion: "" }],
+            { shouldDirty: true, shouldValidate: true },
+        )
     }
 
     const eliminarCuarto = (index: number) => {
-        setForm(f => ({ ...f, cuartosAdicionales: f.cuartosAdicionales.filter((_, i) => i !== index) }))
+        setValue(
+            'cuartosAdicionales',
+            getValues('cuartosAdicionales').filter((_, i) => i !== index),
+            { shouldDirty: true, shouldValidate: true },
+        )
     }
 
     const actualizarCuarto = (index: number, campo: keyof CuartoAdicional, valor: string) => {
-        setForm(f => ({
-            ...f,
-            cuartosAdicionales: f.cuartosAdicionales.map((c, i) => i === index ? { ...c, [campo]: valor } : c)
-        }))
+        const next = getValues('cuartosAdicionales').map((c, i) =>
+            i === index ? { ...c, [campo]: valor } : c
+        );
+        setValue('cuartosAdicionales', next, { shouldDirty: true, shouldValidate: true })
     }
 
     const guardarMutation = useMutation({
@@ -354,6 +352,7 @@ const Lessor_Renthouse = () => {
             const token = await AsyncStorage.getItem('token')
             if (!token) throw new Error('No autenticado')
 
+            const values = getValues();
             const idActual = route.params?.inmueble?.id_inmueble || route.params?.inmueble?.rawData?.id_inmueble;
             const esEdicionReal = !!idActual;
 
@@ -375,36 +374,36 @@ const Lessor_Renthouse = () => {
             }
 
             const formData = new FormData();
-            formData.append('precio_mensual', form.precio || "0");
-            formData.append('descripcion', form.descripcion || "");
+            formData.append('precio_mensual', values.precio || "0");
+            formData.append('descripcion', values.descripcion || "");
             
             formData.append('direccion_latitud', latFinal.toString());
             formData.append('direccion_longitud', lngFinal.toString());
             
             console.log("[Upload] Enviando a BD:", { lat: latFinal, lng: lngFinal });
             
-            formData.append('titulo', form.titulo || "Inmueble");
+            formData.append('titulo', values.titulo || "Inmueble");
             
             const tipoMap: Record<string, string> = {
                 "Casa": "CASA",
                 "Departamento": "DEPA",
                 "Cuarto": "CUARTO"
             };
-            formData.append('tipo_inmueble', tipoMap[form.tipoInmueble] || "CUARTO");
+            formData.append('tipo_inmueble', tipoMap[values.tipoInmueble] || "CUARTO");
             
-            formData.append('servicios', JSON.stringify(form.servicios.map(s => SERVICIOS_OPCIONES.indexOf(s) + 1)));
-            formData.append('restricciones', JSON.stringify(form.reglas.map(r => REGLAS_OPCIONES.indexOf(r) + 1)));
+            formData.append('servicios', JSON.stringify(values.servicios.map(s => SERVICIOS_OPCIONES.indexOf(s) + 1)));
+            formData.append('restricciones', JSON.stringify(values.reglas.map(r => REGLAS_OPCIONES.indexOf(r) + 1)));
             
             // AGREGAR HORARIOS DE VISITA
-            if (form.horariosVisita.length > 0) {
-                formData.append('horariosVisita', JSON.stringify(form.horariosVisita));
+            if (values.horariosVisita.length > 0) {
+                formData.append('horariosVisita', JSON.stringify(values.horariosVisita));
             }
 
             if (esEdicionReal) {
                 formData.append('ids_borrados', JSON.stringify(idsBorrados));
             }
 
-            form.medios.forEach((media, i) => {
+            values.medios.forEach((media, i) => {
                 if (!media.id_imagen) {
                     const uriParts = media.uri.split('.');
                     const fileType = uriParts[uriParts.length - 1];
@@ -462,34 +461,19 @@ const Lessor_Renthouse = () => {
         return horasCompletas;
     }
 
-    const validarFormularioDetallado = (): boolean => {
-        const errs: Record<string, string> = {};
-        if (form.medios.length === 0) errs.medios = "Sube al menos 1 foto o video del inmueble (máximo 6).";
-        const tituloTrim = form.titulo.trim();
-        if (!tituloTrim || tituloTrim.length < 8) errs.titulo = "El título debe tener al menos 8 caracteres descriptivos.";
-        else if (!/[a-zA-ZáéíóúÁÉÍÓÚñÑ]{3,}/.test(tituloTrim)) errs.titulo = "El título debe contener palabras válidas.";
-        if (!form.tipoInmueble) errs.tipoInmueble = "Selecciona el tipo de inmueble.";
-        const precioNum = parseFloat(form.precio);
-        if (!form.precio.trim() || isNaN(precioNum) || precioNum < 500 || precioNum > 100000) errs.precio = "Ingresa un precio mensual válido entre $500 y $100,000 MXN.";
-        const descTrim = form.descripcion.trim();
-        if (!descTrim || descTrim.length < 20) errs.descripcion = "La descripción debe tener al menos 20 caracteres detallando el inmueble.";
-        if (form.horariosVisita.length === 0) errs.horariosVisita = "Selecciona al menos un día disponible para visitas.";
-        else if (!form.horariosVisita.every(h => h.horas.length > 0)) errs.horariosVisita = "Asigna al menos una hora disponible a cada día seleccionado.";
-        setFieldErrors(errs);
-        return Object.keys(errs).length === 0;
-    };
+    const mediosError = errors.medios?.root?.message ?? (errors.medios as any)?.message;
+    const horariosError = errors.horariosVisita?.root?.message ?? (errors.horariosVisita as any)?.message;
 
-    const publicar = () => {
-        if (!validarFormularioDetallado()) {
-            showAlert({ title: 'Revisa los campos marcados', message: 'Algunos campos obligatorios tienen errores (marcados en rojo).', type: 'warning' });
-            return;
-        }
-        if (!formularioValido()) {
-            showAlert({ title: 'Campos incompletos', message: 'Asegúrate de llenar todos los campos obligatorios y de asignar al menos un horario a cada día de visita seleccionado.', type: 'warning' })
-            return
-        }
-        guardarMutation.mutate()
-    }
+    const publicar = handleSubmit(
+        () => guardarMutation.mutate(),
+        () => {
+            showAlert({
+                title: 'Revisa los campos marcados',
+                message: 'Algunos campos obligatorios tienen errores (marcados en rojo).',
+                type: 'warning',
+            });
+        },
+    );
 
     return (
         <KeyboardAvoidingView 
@@ -553,20 +537,31 @@ const Lessor_Renthouse = () => {
                             </>
                         )}
                     </View>
+                    {mediosError ? (
+                        <Text style={[styles.errorText, { color: colors.error }]} accessibilityLiveRegion="polite">
+                            {mediosError}
+                        </Text>
+                    ) : null}
                 </View>
 
                 {/* Título */}
                 <View style={styles.seccion}>
                     <Text style={[styles.label, { color: colors.textPrimary }]}>Título <Text style={styles.requerido}>*</Text></Text>
-                    <TextInput
-                        style={[styles.input, { backgroundColor: colors.cardBackground, borderColor: fieldErrors.titulo ? colors.error : colors.border, borderWidth: fieldErrors.titulo ? 1.5 : 1, color: colors.textPrimary }]}
-                        placeholder="Ej. Departamento amueblado cerca del Tec"
-                        placeholderTextColor={colors.textSecondary}
-                        value={form.titulo}
-                        onChangeText={v => { setForm(f => ({ ...f, titulo: v })); clearUploadError('titulo'); }}
-                    />
-                    {fieldErrors.titulo ? <Text style={{ color: colors.error, fontSize: 12, marginTop: 4 }}>{fieldErrors.titulo}</Text> : null}
-                    <View style={{ display: 'none' }}
+                    <Controller
+                        control={control}
+                        name="titulo"
+                        render={({ field: { onBlur, onChange, value } }) => (
+                            <Input
+                                value={value}
+                                onChangeText={onChange}
+                                onBlur={onBlur}
+                                placeholder="Ej. Departamento amueblado cerca del Tec"
+                                placeholderTextColor={colors.textSecondary}
+                                inputStyle={[styles.input, { backgroundColor: colors.cardBackground }]}
+                                error={errors.titulo?.message}
+                                accessibilityLabel="Título del inmueble"
+                            />
+                        )}
                     />
                 </View>
 
@@ -584,13 +579,18 @@ const Lessor_Renthouse = () => {
                                       { backgroundColor: isDark ? colors.backgroundSecondary : palette.infoSoft },
                                       activo && [styles.chipActivo, { backgroundColor: colors.buttonMain }]
                                     ]}
-                                    onPress={() => setForm(f => ({ ...f, tipoInmueble: tipo }))}
+                                    onPress={() => setValue('tipoInmueble', tipo, { shouldDirty: true, shouldValidate: true })}
                                 >
                                     <Text style={[styles.chipTextoServicio, { color: colors.buttonMain }, activo && styles.chipTextoActivo]}>{tipo}</Text>
                                 </TouchableOpacity>
                             )
                         })}
                     </View>
+                    {errors.tipoInmueble?.message ? (
+                        <Text style={[styles.errorText, { color: colors.error }]} accessibilityLiveRegion="polite">
+                            {errors.tipoInmueble.message}
+                        </Text>
+                    ) : null}
                 </View>
 
                 {/* Mapa */}
@@ -619,11 +619,8 @@ const Lessor_Renthouse = () => {
                             onRegionDidChange={(event) => {
                                 const coords = (event as any).geometry?.coordinates || (event as any).properties?.center;
                                 if (coords && !guardarMutation.isPending) {
-                                    setForm(f => ({ 
-                                        ...f, 
-                                        latitud: coords[1].toString(), 
-                                        longitud: coords[0].toString() 
-                                    }));
+                                    setValue('latitud', coords[1].toString());
+                                    setValue('longitud', coords[0].toString());
                                 }
                             }}
                         >
@@ -642,7 +639,8 @@ const Lessor_Renthouse = () => {
                                         zoomLevel: 16,
                                         animationDuration: 500,
                                     })
-                                    setForm(f => ({ ...f, latitud: userLocation.lat.toString(), longitud: userLocation.lng.toString() }))
+                                    setValue('latitud', userLocation.lat.toString());
+                                    setValue('longitud', userLocation.lng.toString());
                                     setMapaCoords({ latitude: userLocation.lat, longitude: userLocation.lng });
                                 }
                             }}
@@ -661,41 +659,65 @@ const Lessor_Renthouse = () => {
                 {/* Ubicación textual */}
                 <View style={styles.seccion}>
                     <Text style={[styles.label, { color: colors.textPrimary }]}>Dirección textual <Text style={styles.requerido}>*</Text></Text>
-                    <TextInput
-                        style={[styles.input, { backgroundColor: colors.cardBackground, borderColor: fieldErrors.ubicacion ? colors.error : colors.border, borderWidth: fieldErrors.ubicacion ? 1.5 : 1, color: colors.textPrimary }]}
-                        placeholder="Ej. Centro Histórico, Morelia"
-                        placeholderTextColor={colors.textSecondary}
-                        value={form.ubicacion}
-                        onChangeText={v => setForm(f => ({ ...f, ubicacion: v }))}
+                    <Controller
+                        control={control}
+                        name="ubicacion"
+                        render={({ field: { onBlur, onChange, value } }) => (
+                            <Input
+                                value={value}
+                                onChangeText={onChange}
+                                onBlur={onBlur}
+                                placeholder="Ej. Centro Histórico, Morelia"
+                                placeholderTextColor={colors.textSecondary}
+                                inputStyle={[styles.input, { backgroundColor: colors.cardBackground }]}
+                                accessibilityLabel="Dirección textual del inmueble"
+                            />
+                        )}
                     />
                 </View>
 
                 {/* Precio */}
                 <View style={styles.seccion}>
                     <Text style={[styles.label, { color: colors.textPrimary }]}>Precio mensual (MXN) <Text style={styles.requerido}>*</Text></Text>
-                    <TextInput
-                        style={[styles.input, { backgroundColor: colors.cardBackground, borderColor: fieldErrors.precio ? colors.error : colors.border, borderWidth: fieldErrors.precio ? 1.5 : 1, color: colors.textPrimary }]}
-                        placeholder="Ej. 3500"
-                        placeholderTextColor={colors.textSecondary}
-                        value={form.precio}
-                        onChangeText={v => { setForm(f => ({ ...f, precio: v.replace(/[^0-9]/g, '') })); clearUploadError('precio'); }}
-                        keyboardType="numeric"
+                    <Controller
+                        control={control}
+                        name="precio"
+                        render={({ field: { onBlur, onChange, value } }) => (
+                            <Input
+                                value={value}
+                                onChangeText={(text) => onChange(text.replace(/[^0-9]/g, ''))}
+                                onBlur={onBlur}
+                                placeholder="Ej. 3500"
+                                placeholderTextColor={colors.textSecondary}
+                                inputStyle={[styles.input, { backgroundColor: colors.cardBackground }]}
+                                keyboardType="numeric"
+                                error={errors.precio?.message}
+                                accessibilityLabel="Precio mensual en pesos mexicanos"
+                            />
+                        )}
                     />
-                    {fieldErrors.precio ? <Text style={{ color: colors.error, fontSize: 12, marginTop: 4 }}>{fieldErrors.precio}</Text> : null}
                 </View>
 
                 {/* Descripción */}
                 <View style={styles.seccion}>
                     <Text style={[styles.label, { color: colors.textPrimary }]}>Descripción <Text style={styles.requerido}>*</Text></Text>
-                    <TextInput
-                        style={[styles.input, styles.inputMultiline, { backgroundColor: colors.cardBackground, borderColor: fieldErrors.descripcion ? colors.error : colors.border, borderWidth: fieldErrors.descripcion ? 1.5 : 1, color: colors.textPrimary }]}
-                        placeholder="Describe tu propiedad..."
-                        placeholderTextColor={colors.textSecondary}
-                        value={form.descripcion}
-                        onChangeText={v => { setForm(f => ({ ...f, descripcion: v })); clearUploadError('descripcion'); }}
-                        multiline
+                    <Controller
+                        control={control}
+                        name="descripcion"
+                        render={({ field: { onBlur, onChange, value } }) => (
+                            <Input
+                                value={value}
+                                onChangeText={onChange}
+                                onBlur={onBlur}
+                                placeholder="Describe tu propiedad..."
+                                placeholderTextColor={colors.textSecondary}
+                                inputStyle={[styles.input, styles.inputMultiline, { backgroundColor: colors.cardBackground }]}
+                                multiline
+                                error={errors.descripcion?.message}
+                                accessibilityLabel="Descripción del inmueble"
+                            />
+                        )}
                     />
-                    {fieldErrors.descripcion ? <Text style={{ color: colors.error, fontSize: 12, marginTop: 4 }}>{fieldErrors.descripcion}</Text> : null}
                 </View>
 
                 {/* Servicios */}
@@ -758,9 +780,9 @@ const Lessor_Renthouse = () => {
                                         <MaterialCommunityIcons name="close-circle" size={22} color={palette.error} />
                                     </TouchableOpacity>
                                 </View>
-                                <TextInput style={[styles.inputSmall, { backgroundColor: colors.backgroundSecondary, borderColor: colors.border, color: colors.textPrimary }]} placeholder="Nombre" placeholderTextColor={colors.textSecondary} value={cuarto.nombre} onChangeText={v => actualizarCuarto(idx, "nombre", v)} />
-                                <TextInput style={[styles.inputSmall, { backgroundColor: colors.backgroundSecondary, borderColor: colors.border, color: colors.textPrimary }]} placeholder="Precio" placeholderTextColor={colors.textSecondary} keyboardType="numeric" value={cuarto.precio} onChangeText={v => actualizarCuarto(idx, "precio", v.replace(/[^0-9]/g, ''))} />
-                                <TextInput style={[styles.inputSmall, styles.inputMultiline, { backgroundColor: colors.backgroundSecondary, borderColor: colors.border, color: colors.textPrimary }]} placeholder="Descripción" placeholderTextColor={colors.textSecondary} value={cuarto.descripcion} onChangeText={v => actualizarCuarto(idx, "descripcion", v)} multiline />
+                                <TextInput style={[styles.inputSmall, { backgroundColor: colors.backgroundSecondary, borderColor: colors.border }]} placeholder="Nombre" placeholderTextColor={colors.textSecondary} value={cuarto.nombre} onChangeText={v => actualizarCuarto(idx, "nombre", v)} />
+                                <TextInput style={[styles.inputSmall, { backgroundColor: colors.backgroundSecondary, borderColor: colors.border }]} placeholder="Precio" placeholderTextColor={colors.textSecondary} keyboardType="numeric" value={cuarto.precio} onChangeText={v => actualizarCuarto(idx, "precio", v.replace(/[^0-9]/g, ''))} />
+                                <TextInput style={[styles.inputSmall, styles.inputMultiline, { backgroundColor: colors.backgroundSecondary, borderColor: colors.border }]} placeholder="Descripción" placeholderTextColor={colors.textSecondary} value={cuarto.descripcion} onChangeText={v => actualizarCuarto(idx, "descripcion", v)} multiline />
                             </View>
                         ))}
                         <TouchableOpacity style={[styles.btnAgregarCuarto, { borderColor: colors.buttonMain }]} onPress={agregarCuarto}>
@@ -863,13 +885,23 @@ const Lessor_Renthouse = () => {
                             </View>
                         ))}
                     </View>
+                    {horariosError ? (
+                        <Text style={[styles.errorText, { color: colors.error }]} accessibilityLiveRegion="polite">
+                            {horariosError}
+                        </Text>
+                    ) : null}
                 </View>
 
                 {/* Botón Vista Previa */}
-                <TouchableOpacity style={[styles.btnPrevia, { backgroundColor: colors.buttonMain }, !formularioValido() && styles.btnDesactivado]} onPress={() => formularioValido() && setPrevisualizando(true)}>
+                <Button
+                    style={[styles.btnPrevia, { backgroundColor: colors.buttonMain }, !formularioValido() && styles.btnDesactivado]}
+                    onPress={() => setPrevisualizando(true)}
+                    disabled={!formularioValido()}
+                    accessibilityLabel="Vista previa"
+                >
                     <MaterialCommunityIcons name="eye" size={20} color={palette.white} />
                     <Text style={styles.btnPreviaTexto}>Vista previa</Text>
-                </TouchableOpacity>
+                </Button>
 
                 {guardarMutation.isPending && <ActivityIndicator style={{ margin: 20 }} color={colors.buttonMain} />}
             </ScrollView>
@@ -887,9 +919,19 @@ const Lessor_Renthouse = () => {
 
             {/* Modal Vista Previa */}
             <Modal visible={previsualizando} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setPrevisualizando(false)}>
-                <ScrollView style={[styles.modalContainer, { backgroundColor: colors.background }]} contentContainerStyle={{ paddingBottom: 40 }}>
+                <ScrollView
+                    style={[styles.modalContainer, { backgroundColor: colors.background }]}
+                    contentContainerStyle={{ paddingBottom: 40 }}
+                    accessibilityViewIsModal
+                >
                     <View style={styles.modalHeader}>
-                        <TouchableOpacity onPress={() => setPrevisualizando(false)}><MaterialCommunityIcons name="chevron-left" size={28} color={colors.textPrimary} /></TouchableOpacity>
+                        <TouchableOpacity
+                            onPress={() => setPrevisualizando(false)}
+                            accessibilityRole="button"
+                            accessibilityLabel="Cerrar vista previa"
+                        >
+                            <MaterialCommunityIcons name="chevron-left" size={28} color={colors.textPrimary} />
+                        </TouchableOpacity>
                         <Text style={[styles.modalTitulo, { color: colors.textPrimary }]}>Vista previa</Text>
                     </View>
                     <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false}>
@@ -901,10 +943,14 @@ const Lessor_Renthouse = () => {
                         <Text style={[styles.previaTitulo, { color: colors.textPrimary }]}>{form.titulo}</Text>
                         <Text style={[styles.previaPrecio, { color: colors.buttonMain }]}>${parseInt(form.precio || "0").toLocaleString('es-MX')} / mes</Text>
                         <Text style={[styles.previaDescripcion, { color: colors.textSecondary }]}>{form.descripcion}</Text>
-                        <TouchableOpacity style={styles.btnPublicar} onPress={publicar}>
+                        <Button
+                            style={styles.btnPublicar}
+                            onPress={publicar}
+                            accessibilityLabel={esEdicion ? "Guardar cambios" : "Enviar para revisión"}
+                        >
                             <MaterialCommunityIcons name="check-circle" size={20} color={palette.white} />
                             <Text style={styles.btnPublicarTexto}>{esEdicion ? "Guardar cambios" : "Enviar para revisión"}</Text>
-                        </TouchableOpacity>
+                        </Button>
                     </View>
                 </ScrollView>
             </Modal>
@@ -925,6 +971,7 @@ const styles = StyleSheet.create({
     hint: { fontSize: 12, color: palette.gray400, marginBottom: 12 },
     input: { borderRadius: 12, padding: 14, fontSize: 14, borderWidth: 1 },
     inputMultiline: { height: 110, textAlignVertical: "top" },
+    errorText: { fontSize: 12, marginTop: 4 },
     inputSmall: { borderRadius: 10, padding: 10, fontSize: 13, borderWidth: 1, marginBottom: 8 },
     fotosGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
     fotoContainer: { position: "relative" },

@@ -1,5 +1,5 @@
 import { palette } from '../theme/palette';
-import React, { useState, useRef, useMemo } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
     ActivityIndicator,
     KeyboardAvoidingView,
@@ -13,60 +13,49 @@ import {
     ScrollView,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { Controller, useForm, useWatch } from 'react-hook-form';
+import type { FieldErrors } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { useTheme } from '../context/ThemeContext';
 import { API_BASE_URL } from '../config';
-import { validarPasswordCliente, evaluarPassword } from '../utils/validation';
+import { evaluarPassword } from '../utils/validation';
+import { resetPasswordSchema, type ResetPasswordFormValues } from '../forms/schemas/resetPassword';
 
 const OTP_LENGTH = 6;
 
-type ResetFieldErrors = {
-    otp?: string;
-    newPassword?: string;
-    confirmPassword?: string;
-};
-
 export default function ResetPasswordScreen({ navigation, route }: any) {
     const email = (route.params?.email || '').trim().toLowerCase();
-    const [otp, setOtp] = useState('');
-    const [newPassword, setNewPassword] = useState('');
-    const [confirmPassword, setConfirmPassword] = useState('');
     const [showPassword, setShowPassword] = useState(false);
     const [showConfirmPassword, setShowConfirmPassword] = useState(false);
     const [focusedField, setFocusedField] = useState<string | null>(null);
     const [isLoading, setIsLoading] = useState(false);
     const [errorMessage, setErrorMessage] = useState('');
-    const [fieldErrors, setFieldErrors] = useState<ResetFieldErrors>({});
     const [showSuccessModal, setShowSuccessModal] = useState(false);
-    
+
     const { colors, isDark } = useTheme();
     const inputRefs = useRef<(TextInput | null)[]>([]);
+    const newPasswordRef = useRef<TextInput>(null);
+    const confirmPasswordRef = useRef<TextInput>(null);
 
+    const {
+        control,
+        handleSubmit,
+        setValue,
+        setError,
+        clearErrors,
+        formState: { errors },
+    } = useForm<ResetPasswordFormValues>({
+        resolver: zodResolver(resetPasswordSchema),
+        mode: 'onBlur',
+        defaultValues: { otp: '', newPassword: '', confirmPassword: '' },
+    });
+
+    const otp = useWatch({ control, name: 'otp' });
+    const newPassword = useWatch({ control, name: 'newPassword' });
     const passwordChecks = useMemo(() => evaluarPassword(newPassword), [newPassword]);
 
-    const handleResetPassword = async () => {
+    const onSubmit = async (values: ResetPasswordFormValues) => {
         setErrorMessage('');
-        const errors: ResetFieldErrors = {};
-
-        if (otp.length !== OTP_LENGTH || !/^\d{6}$/.test(otp)) {
-            errors.otp = 'Ingresa el código completo de 6 dígitos enviado a tu correo.';
-        }
-
-        const passErr = validarPasswordCliente(newPassword, { email });
-        if (passErr) {
-            errors.newPassword = passErr;
-        }
-
-        if (!confirmPassword) {
-            errors.confirmPassword = 'Confirma tu nueva contraseña.';
-        } else if (newPassword !== confirmPassword) {
-            errors.confirmPassword = 'Las contraseñas no coinciden.';
-        }
-
-        setFieldErrors(errors);
-        if (Object.keys(errors).length > 0) {
-            return;
-        }
-
         setIsLoading(true);
 
         try {
@@ -75,7 +64,7 @@ export default function ResetPasswordScreen({ navigation, route }: any) {
                 headers: {
                     'Content-Type': 'application/json'
                 },
-                body: JSON.stringify({ email, codigo: otp, newPassword })
+                body: JSON.stringify({ email, codigo: values.otp, newPassword: values.newPassword })
             });
 
             const payload = await response.json().catch(() => ({}));
@@ -89,9 +78,9 @@ export default function ResetPasswordScreen({ navigation, route }: any) {
             setShowSuccessModal(true);
         } catch (error: any) {
             const msg = error?.message ?? 'Ocurrió un error de conexión.';
-            const field = error?.field as keyof ResetFieldErrors | undefined;
-            if (field) {
-                setFieldErrors(prev => ({ ...prev, [field]: msg }));
+            const field = error?.field as keyof ResetPasswordFormValues | undefined;
+            if (field === 'otp' || field === 'newPassword' || field === 'confirmPassword') {
+                setError(field, { type: 'server', message: msg });
             }
             setErrorMessage(msg);
         } finally {
@@ -99,15 +88,27 @@ export default function ResetPasswordScreen({ navigation, route }: any) {
         }
     };
 
+    const onInvalid = (formErrors: FieldErrors<ResetPasswordFormValues>) => {
+        if (formErrors.otp) {
+            inputRefs.current[0]?.focus();
+        } else if (formErrors.newPassword) {
+            newPasswordRef.current?.focus();
+        } else if (formErrors.confirmPassword) {
+            confirmPasswordRef.current?.focus();
+        }
+    };
+
+    const handleResetPassword = handleSubmit(onSubmit, onInvalid);
+
     const handleChangeText = (text: string, index: number) => {
         const cleanText = text.replace(/[^0-9]/g, '');
-        if (fieldErrors.otp) setFieldErrors(prev => ({ ...prev, otp: undefined }));
+        clearErrors('otp');
         if (errorMessage) setErrorMessage('');
-        
+
         if (cleanText.length > 0) {
             const newOtp = otp + cleanText;
-            setOtp(newOtp.slice(0, OTP_LENGTH));
-            
+            setValue('otp', newOtp.slice(0, OTP_LENGTH), { shouldValidate: false });
+
             if (index < OTP_LENGTH - 1 && newOtp.length < OTP_LENGTH) {
                 inputRefs.current[index + 1]?.focus();
             }
@@ -116,8 +117,7 @@ export default function ResetPasswordScreen({ navigation, route }: any) {
 
     const handleBackspace = (index: number) => {
         if (otp.length > 0 && index >= 0) {
-            const newOtp = otp.slice(0, -1);
-            setOtp(newOtp);
+            setValue('otp', otp.slice(0, -1), { shouldValidate: false });
             if (index > 0) {
                 inputRefs.current[index - 1]?.focus();
             }
@@ -164,7 +164,7 @@ export default function ResetPasswordScreen({ navigation, route }: any) {
                                     styles.otpInput,
                                     { backgroundColor: colors.cardBackground, borderColor: colors.border, color: colors.textPrimary },
                                     otp[index] && [styles.otpInputFilled, { borderColor: colors.accent, backgroundColor: isDark ? colors.backgroundSecondary : palette.infoSoft }],
-                                    fieldErrors.otp && [styles.otpInputError, { borderColor: colors.error, backgroundColor: colors.errorBackground }],
+                                    errors.otp && [styles.otpInputError, { borderColor: colors.error, backgroundColor: colors.errorBackground }],
                                 ]}
                                 keyboardType="number-pad"
                                 maxLength={2}
@@ -182,13 +182,15 @@ export default function ResetPasswordScreen({ navigation, route }: any) {
                                 }}
                                 editable={!isLoading}
                                 selectTextOnFocus
+                                accessibilityLabel={`Dígito ${index + 1} del código de verificación`}
+                                accessibilityState={{ disabled: isLoading }}
                             />
                         ))}
                     </View>
-                    {fieldErrors.otp ? (
-                        <View style={styles.fieldErrorRowCenter}>
-                            <Ionicons name="alert-circle" size={15} color={colors.error} />
-                            <Text style={[styles.fieldErrorText, { color: colors.error }]}>{fieldErrors.otp}</Text>
+                    {errors.otp?.message ? (
+                        <View style={styles.fieldErrorRowCenter} accessibilityLiveRegion="polite">
+                            <Ionicons name="alert-circle" size={15} color={colors.error} accessible={false} />
+                            <Text style={[styles.fieldErrorText, { color: colors.error }]}>{errors.otp.message}</Text>
                         </View>
                     ) : null}
                 </View>
@@ -199,44 +201,54 @@ export default function ResetPasswordScreen({ navigation, route }: any) {
                         styles.inputContainer,
                         {
                             backgroundColor: colors.cardBackground,
-                            borderColor: fieldErrors.newPassword
+                            borderColor: errors.newPassword
                                 ? colors.error
                                 : focusedField === 'newPassword'
                                 ? colors.buttonMain
                                 : colors.border,
-                            borderWidth: fieldErrors.newPassword || focusedField === 'newPassword' ? 1.5 : 1,
+                            borderWidth: errors.newPassword || focusedField === 'newPassword' ? 1.5 : 1,
                         }
                     ]}>
-                        <TextInput
-                            style={[styles.inputField, { color: colors.textPrimary }]}
-                            placeholder="Nueva contraseña segura"
-                            placeholderTextColor={colors.textSecondary}
-                            secureTextEntry={!showPassword}
-                            maxLength={128}
-                            value={newPassword}
-                            onChangeText={(text) => {
-                                setNewPassword(text);
-                                if (fieldErrors.newPassword) setFieldErrors(prev => ({ ...prev, newPassword: undefined }));
-                                if (errorMessage) setErrorMessage('');
-                            }}
-                            onFocus={() => setFocusedField('newPassword')}
-                            onBlur={() => {
-                                setFocusedField(null);
-                                if (newPassword) {
-                                    const err = validarPasswordCliente(newPassword, { email });
-                                    if (err) setFieldErrors(prev => ({ ...prev, newPassword: err }));
-                                }
-                            }}
-                            editable={!isLoading}
+                        <Controller
+                            control={control}
+                            name="newPassword"
+                            render={({ field: { onChange, onBlur, value } }) => (
+                                <TextInput
+                                    ref={newPasswordRef}
+                                    style={[styles.inputField, { color: colors.textPrimary }]}
+                                    placeholder="Nueva contraseña segura"
+                                    placeholderTextColor={colors.textSecondary}
+                                    secureTextEntry={!showPassword}
+                                    maxLength={128}
+                                    value={value}
+                                    onChangeText={(text) => {
+                                        onChange(text);
+                                        if (errorMessage) setErrorMessage('');
+                                    }}
+                                    onFocus={() => setFocusedField('newPassword')}
+                                    onBlur={() => {
+                                        setFocusedField(null);
+                                        onBlur();
+                                    }}
+                                    editable={!isLoading}
+                                    accessibilityLabel="Nueva contraseña"
+                                    accessibilityState={{ disabled: isLoading }}
+                                />
+                            )}
                         />
-                        <TouchableOpacity onPress={() => setShowPassword(!showPassword)} style={styles.eyeIconContainer}>
-                            <Ionicons name={showPassword ? "eye-off-outline" : "eye-outline"} size={22} color={fieldErrors.newPassword ? colors.error : colors.textSecondary} />
+                        <TouchableOpacity
+                            onPress={() => setShowPassword(!showPassword)}
+                            style={styles.eyeIconContainer}
+                            accessibilityRole="button"
+                            accessibilityLabel={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
+                        >
+                            <Ionicons name={showPassword ? "eye-off-outline" : "eye-outline"} size={22} color={errors.newPassword ? colors.error : colors.textSecondary} accessible={false} />
                         </TouchableOpacity>
                     </View>
-                    {fieldErrors.newPassword ? (
-                        <View style={styles.fieldErrorRow}>
-                            <Ionicons name="alert-circle" size={15} color={colors.error} />
-                            <Text style={[styles.fieldErrorText, { color: colors.error }]}>{fieldErrors.newPassword}</Text>
+                    {errors.newPassword?.message ? (
+                        <View style={styles.fieldErrorRow} accessibilityLiveRegion="polite">
+                            <Ionicons name="alert-circle" size={15} color={colors.error} accessible={false} />
+                            <Text style={[styles.fieldErrorText, { color: colors.error }]}>{errors.newPassword.message}</Text>
                         </View>
                     ) : null}
 
@@ -258,50 +270,61 @@ export default function ResetPasswordScreen({ navigation, route }: any) {
                         styles.inputContainer,
                         {
                             backgroundColor: colors.cardBackground,
-                            borderColor: fieldErrors.confirmPassword
+                            borderColor: errors.confirmPassword
                                 ? colors.error
                                 : focusedField === 'confirmPassword'
                                 ? colors.buttonMain
                                 : colors.border,
-                            borderWidth: fieldErrors.confirmPassword || focusedField === 'confirmPassword' ? 1.5 : 1,
+                            borderWidth: errors.confirmPassword || focusedField === 'confirmPassword' ? 1.5 : 1,
                         }
                     ]}>
-                        <TextInput
-                            style={[styles.inputField, { color: colors.textPrimary }]}
-                            placeholder="Confirmar nueva contraseña"
-                            placeholderTextColor={colors.textSecondary}
-                            secureTextEntry={!showConfirmPassword}
-                            maxLength={128}
-                            value={confirmPassword}
-                            onChangeText={(text) => {
-                                setConfirmPassword(text);
-                                if (fieldErrors.confirmPassword) setFieldErrors(prev => ({ ...prev, confirmPassword: undefined }));
-                                if (errorMessage) setErrorMessage('');
-                            }}
-                            onFocus={() => setFocusedField('confirmPassword')}
-                            onBlur={() => {
-                                setFocusedField(null);
-                                if (confirmPassword && newPassword !== confirmPassword) {
-                                    setFieldErrors(prev => ({ ...prev, confirmPassword: 'Las contraseñas no coinciden.' }));
-                                }
-                            }}
-                            editable={!isLoading}
+                        <Controller
+                            control={control}
+                            name="confirmPassword"
+                            render={({ field: { onChange, onBlur, value } }) => (
+                                <TextInput
+                                    ref={confirmPasswordRef}
+                                    style={[styles.inputField, { color: colors.textPrimary }]}
+                                    placeholder="Confirmar nueva contraseña"
+                                    placeholderTextColor={colors.textSecondary}
+                                    secureTextEntry={!showConfirmPassword}
+                                    maxLength={128}
+                                    value={value}
+                                    onChangeText={(text) => {
+                                        onChange(text);
+                                        if (errorMessage) setErrorMessage('');
+                                    }}
+                                    onFocus={() => setFocusedField('confirmPassword')}
+                                    onBlur={() => {
+                                        setFocusedField(null);
+                                        onBlur();
+                                    }}
+                                    editable={!isLoading}
+                                    accessibilityLabel="Confirmar nueva contraseña"
+                                    accessibilityState={{ disabled: isLoading }}
+                                />
+                            )}
                         />
-                        <TouchableOpacity onPress={() => setShowConfirmPassword(!showConfirmPassword)} style={styles.eyeIconContainer}>
-                            <Ionicons name={showConfirmPassword ? "eye-off-outline" : "eye-outline"} size={22} color={fieldErrors.confirmPassword ? colors.error : colors.textSecondary} />
+                        <TouchableOpacity
+                            onPress={() => setShowConfirmPassword(!showConfirmPassword)}
+                            style={styles.eyeIconContainer}
+                            accessibilityRole="button"
+                            accessibilityLabel={showConfirmPassword ? "Ocultar confirmación de contraseña" : "Mostrar confirmación de contraseña"}
+                        >
+                            <Ionicons name={showConfirmPassword ? "eye-off-outline" : "eye-outline"} size={22} color={errors.confirmPassword ? colors.error : colors.textSecondary} accessible={false} />
                         </TouchableOpacity>
                     </View>
-                    {fieldErrors.confirmPassword ? (
-                        <View style={styles.fieldErrorRow}>
-                            <Ionicons name="alert-circle" size={15} color={colors.error} />
-                            <Text style={[styles.fieldErrorText, { color: colors.error }]}>{fieldErrors.confirmPassword}</Text>
+                    {errors.confirmPassword?.message ? (
+                        <View style={styles.fieldErrorRow} accessibilityLiveRegion="polite">
+                            <Ionicons name="alert-circle" size={15} color={colors.error} accessible={false} />
+                            <Text style={[styles.fieldErrorText, { color: colors.error }]}>{errors.confirmPassword.message}</Text>
                         </View>
                     ) : null}
                 </View>
 
                 {errorMessage ? (
-                    <View style={[styles.errorContainer, { backgroundColor: colors.errorBackground, borderColor: colors.error }]}>
-                        <Ionicons name="alert-circle" size={20} color={colors.error} />
+                    <View style={[styles.errorContainer, { backgroundColor: colors.errorBackground, borderColor: colors.error }]} accessibilityLiveRegion="assertive">
+                        <Ionicons name="alert-circle" size={20} color={colors.error} accessible={false} />
                         <Text style={[styles.errorText, { color: colors.error }]}>{errorMessage}</Text>
                     </View>
                 ) : null}
@@ -314,6 +337,9 @@ export default function ResetPasswordScreen({ navigation, route }: any) {
                     ]}
                     onPress={handleResetPassword}
                     disabled={isLoading}
+                    accessibilityRole="button"
+                    accessibilityLabel="Restablecer contraseña"
+                    accessibilityState={{ disabled: isLoading, busy: isLoading }}
                 >
                     {isLoading ? (
                         <ActivityIndicator color={colors.buttonText} />
@@ -325,8 +351,11 @@ export default function ResetPasswordScreen({ navigation, route }: any) {
                 <TouchableOpacity
                     style={styles.backButton}
                     onPress={() => navigation.navigate('Login')}
+                    accessibilityRole="button"
+                    accessibilityLabel="Cancelar y volver al inicio de sesión"
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                 >
-                    <Ionicons name="close" size={20} color={colors.textSecondary} />
+                    <Ionicons name="close" size={20} color={colors.textSecondary} accessible={false} />
                     <Text style={[styles.backLink, { color: colors.textSecondary }]}>Cancelar</Text>
                 </TouchableOpacity>
             </ScrollView>
@@ -338,7 +367,7 @@ export default function ResetPasswordScreen({ navigation, route }: any) {
                 onRequestClose={() => {}}
             >
                 <View style={styles.modalOverlay}>
-                    <View style={[styles.modalContent, { backgroundColor: colors.cardBackground }]}>
+                    <View style={[styles.modalContent, { backgroundColor: colors.cardBackground }]} accessibilityViewIsModal>
                         <View style={[styles.modalIconContainer, { backgroundColor: colors.iconBackground }]}>
                             <Ionicons name="checkmark-circle" size={60} color={palette.successBright} />
                         </View>
@@ -352,6 +381,8 @@ export default function ResetPasswordScreen({ navigation, route }: any) {
                                 setShowSuccessModal(false);
                                 navigation.navigate('Login');
                             }}
+                            accessibilityRole="button"
+                            accessibilityLabel="Ir al inicio de sesión"
                         >
                             <Text style={[styles.modalButtonText, { color: colors.buttonText }]}>Ir al Inicio de Sesión</Text>
                         </TouchableOpacity>

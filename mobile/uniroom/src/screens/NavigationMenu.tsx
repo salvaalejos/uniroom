@@ -35,9 +35,8 @@ import AgendarCita from "./AgendarCita";
 // Para crear inmuebles sjkfhdsf
 import MisInmuebles from "./MisInmuebles"
 import Upload_Renta from "./Upload_Renta"
-import HousingMapScreen from "./HousingMapScreen";
 import HistorialPagosArrendador from "./HistorialPagosArrendador";
-import { API_BASE_URL } from '../config';
+import { obtenerPerfil } from '../services/api';
 
 const InmuebleStack = createStackNavigator()
 
@@ -324,21 +323,8 @@ export default function NavigationMenu({ route }: any) {
     const getUserData = async (uid: string, tk: string) => {
             try {
                 setIsLoading(true);
-                const response = await fetch(`${API_BASE_URL}/users/${uid}`, {
-                    headers: {
-                        'Authorization': `Bearer ${tk}`
-                    }
-                });
-                const contentType = response.headers.get('content-type') || '';
-                const data = contentType.includes('application/json')
-                    ? await response.json()
-                    : { error: await response.text() };
-
-                if (response.ok) {
-                    setUserData(data);
-                } else {
-                    console.error("Error al cargar perfil:", data.error);
-                }
+                const data = await obtenerPerfil(uid, tk);
+                setUserData(data);
             } catch (error) {
                 console.error("Error en fetch:", error);
             } finally {

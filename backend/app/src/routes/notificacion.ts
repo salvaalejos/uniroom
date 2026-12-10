@@ -71,7 +71,7 @@ export const notificacionRoutes = new Elysia({ prefix: '/api/notificaciones' })
   })
 
   // 2. Obtener notificaciones (Incluyendo info del remitente)
-  .get('/:id', async ({ params: { id }, user, authError, set }) => {
+  .get('/:id', async ({ params: { id }, query, user, authError, set }) => {
     if (authError || !user) {
       set.status = 401;
       return { error: authError || "No autorizado" };
@@ -81,6 +81,13 @@ export const notificacionRoutes = new Elysia({ prefix: '/api/notificaciones' })
       return { error: "No autorizado" };
     }
     try {
+      const paginationRequested = query.page !== undefined || query.limit !== undefined;
+      const pageNumber = Math.max(1, parseInt(query.page ?? "1", 10) || 1);
+      const pageSize = Math.min(50, Math.max(1, parseInt(query.limit ?? "20", 10) || 20));
+      const total = paginationRequested
+        ? await db.notificacion.count({ where: { usuario_id: id } })
+        : 0;
+
       const notifications = await db.notificacion.findMany({
         where: { usuario_id: id },
         include: {
@@ -92,7 +99,10 @@ export const notificacionRoutes = new Elysia({ prefix: '/api/notificaciones' })
             }
           }
         },
-        orderBy: { fecha_creacion: 'desc' }
+        orderBy: { fecha_creacion: 'desc' },
+        ...(paginationRequested
+          ? { skip: (pageNumber - 1) * pageSize, take: pageSize }
+          : {}),
       });
 
       // Mapear para incluir el estado real de la cita relacionada
@@ -120,11 +130,28 @@ export const notificacionRoutes = new Elysia({ prefix: '/api/notificaciones' })
         return n;
       }));
 
-      return results;
+      if (!paginationRequested) {
+        return results;
+      }
+
+      const hasMore = pageNumber * pageSize < total;
+      return {
+        items: results,
+        page: pageNumber,
+        limit: pageSize,
+        total,
+        hasMore,
+        nextPage: hasMore ? pageNumber + 1 : null,
+      };
     } catch (error) {
       set.status = 500;
       return { error: "Error al cargar" };
     }
+  }, {
+    query: t.Object({
+      page: t.Optional(t.String()),
+      limit: t.Optional(t.String()),
+    }),
   })
   
   // 3. Crear (Personalizada / Reporte)

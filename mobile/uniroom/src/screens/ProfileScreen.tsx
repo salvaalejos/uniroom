@@ -22,6 +22,9 @@ import { API_BASE_URL } from '../config';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { FadeInView } from '../components/motion/FadeInView';
 import { AnimatedPressable } from '../components/motion/AnimatedPressable';
+import { usePerfil } from '../features/perfil/hooks/usePerfil';
+import { queryKeys } from '../query/keys';
+import { obtenerTarjetas, eliminarTarjeta, obtenerTransacciones } from '../services/api';
 
 export default function ProfileScreen({ navigation, route }: any) {
     const [showTransactions, setShowTransactions] = useState(false);
@@ -44,52 +47,33 @@ export default function ProfileScreen({ navigation, route }: any) {
 
     useEffect(() => {
         const unsubscribe = navigation.addListener('focus', () => {
-            queryClient.invalidateQueries({ queryKey: ['profile', userId] });
-            queryClient.invalidateQueries({ queryKey: ['savedCards', userId] });
+            queryClient.invalidateQueries({ queryKey: queryKeys.perfil.detail(userId) });
+            queryClient.invalidateQueries({ queryKey: queryKeys.pagos.cards(userId) });
         });
         return unsubscribe;
     }, [navigation, userId, queryClient])
 
-    const { data: userData, isLoading } = useQuery({
-        queryKey: ['profile', userId],
-        queryFn: async () => {
-            const response = await fetch(`${API_BASE_URL}/users/${userId}`, {
-                headers: { 'Authorization': `Bearer ${token}` }
-            });
-            const contentType = response.headers.get('content-type') || '';
-            const data = contentType.includes('application/json')
-                ? await response.json()
-                : { error: await response.text() };
-            if (!response.ok) {
-                Alert.alert("Error", data.error || "No se pudo cargar la información del perfil.");
-                throw new Error(data.error);
-            }
-            return data;
-        },
-        enabled: !!userId,
-    });
+    const { data: userData, isLoading, error: profileError } = usePerfil(userId, token);
+
+    useEffect(() => {
+        if (profileError) {
+            Alert.alert(
+                "Error",
+                (profileError as Error).message || "No se pudo cargar la información del perfil."
+            );
+        }
+    }, [profileError]);
 
     const { data: savedCards = [] } = useQuery({
-        queryKey: ['savedCards', userId],
-        queryFn: async () => {
-            const response = await fetch(`${API_BASE_URL}/payments/cards`, {
-                headers: { 'Authorization': `Bearer ${token}` }
-            });
-            const data = await response.json();
-            return data.cards || [];
-        },
+        queryKey: queryKeys.pagos.cards(userId),
+        queryFn: () => obtenerTarjetas(token),
         enabled: !!userId,
     });
 
     const deleteCardMutation = useMutation({
-        mutationFn: async (cardId: string) => {
-            await fetch(`${API_BASE_URL}/payments/cards/${cardId}`, {
-                method: 'DELETE',
-                headers: { 'Authorization': `Bearer ${token}` }
-            });
-        },
+        mutationFn: (cardId: string) => eliminarTarjeta(cardId, token),
         onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['savedCards', userId] });
+            queryClient.invalidateQueries({ queryKey: queryKeys.pagos.cards(userId) });
         },
         onError: () => {
             Alert.alert("Error", "No se pudo eliminar la tarjeta");
@@ -130,14 +114,8 @@ export default function ProfileScreen({ navigation, route }: any) {
     }
 
     const { data: transactions = [], isFetching: loadingTransactions } = useQuery({
-        queryKey: ['transactions', userId],
-        queryFn: async () => {
-            const response = await fetch(`${API_BASE_URL}/users/${userId}/transactions`, {
-                headers: { 'Authorization': `Bearer ${token}` }
-            });
-            if (!response.ok) throw new Error("No se pudo cargar el historial.");
-            return response.json();
-        },
+        queryKey: queryKeys.pagos.transacciones(userId),
+        queryFn: () => obtenerTransacciones(userId, token),
         enabled: !!userId && showTransactions,
         staleTime: 0
     });
@@ -296,10 +274,14 @@ export default function ProfileScreen({ navigation, route }: any) {
                 onRequestClose={() => setShowTransactions(false)}
             >
                 <View style={styles.modalOverlay}>
-                    <View style={[styles.modalContent, { backgroundColor: colors.background }]}>
+                    <View style={[styles.modalContent, { backgroundColor: colors.background }]} accessibilityViewIsModal>
                         <View style={styles.modalHeader}>
                             <Text style={[styles.modalTitle, { color: colors.textPrimary }]}>Historial de Pagos</Text>
-                            <TouchableOpacity onPress={() => setShowTransactions(false)}>
+                            <TouchableOpacity
+                                onPress={() => setShowTransactions(false)}
+                                accessibilityRole="button"
+                                accessibilityLabel="Cerrar historial de pagos"
+                            >
                                 <MaterialCommunityIcons name="close" size={24} color={colors.textPrimary} />
                             </TouchableOpacity>
                         </View>
@@ -345,9 +327,14 @@ export default function ProfileScreen({ navigation, route }: any) {
             </Modal>
 
             {/* Modal de Confirmación de Cerrar Sesión */}
-            <Modal visible={showLogoutModal} transparent animationType="fade">
+            <Modal
+                visible={showLogoutModal}
+                transparent
+                animationType="fade"
+                onRequestClose={() => setShowLogoutModal(false)}
+            >
                 <View style={styles.logoutOverlay}>
-                    <View style={[styles.logoutCard, { backgroundColor: colors.cardBackground }]}>
+                    <View style={[styles.logoutCard, { backgroundColor: colors.cardBackground }]} accessibilityViewIsModal>
                         <MaterialCommunityIcons name="alert-circle-outline" size={56} color={colors.buttonMain} style={{ marginBottom: 16 }} />
                         <Text style={[styles.logoutTitle, { color: colors.textPrimary }]}>¿Cerrar sesión?</Text>
                         <Text style={[styles.logoutMessage, { color: colors.textSecondary }]}>
@@ -357,12 +344,16 @@ export default function ProfileScreen({ navigation, route }: any) {
                             <TouchableOpacity 
                                 style={[styles.logoutBtn, styles.logoutBtnCancel, { backgroundColor: colors.background, borderColor: colors.border }]}
                                 onPress={() => setShowLogoutModal(false)}
+                                accessibilityRole="button"
+                                accessibilityLabel="Cancelar cierre de sesión"
                             >
                                 <Text style={[styles.logoutBtnCancelText, { color: colors.textPrimary }]}>Cancelar</Text>
                             </TouchableOpacity>
                             <TouchableOpacity 
                                 style={[styles.logoutBtn, styles.logoutBtnConfirm, { backgroundColor: colors.error }]}
                                 onPress={handleLogout}
+                                accessibilityRole="button"
+                                accessibilityLabel="Confirmar cierre de sesión"
                             >
                                 <Text style={styles.logoutBtnConfirmText}>Cerrar sesión</Text>
                             </TouchableOpacity>

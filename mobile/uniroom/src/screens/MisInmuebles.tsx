@@ -1,6 +1,6 @@
 import { palette } from '../theme/palette';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Image, Alert, ActivityIndicator, Platform } from 'react-native'
-import { useState, useEffect, useMemo } from 'react'
+import { View, Text, StyleSheet, FlatList, TouchableOpacity, ActivityIndicator, RefreshControl } from 'react-native'
+import { useState, useEffect, useMemo, useCallback } from 'react'
 
 import { MaterialCommunityIcons } from '@expo/vector-icons'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -9,14 +9,28 @@ import AsyncStorage from '@react-native-async-storage/async-storage'
 import { useTheme } from '../context/ThemeContext'
 import { API_BASE_URL as API_URL } from '../config'
 import { Inmueble } from '../types/properties'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { obtenerMisInmuebles, eliminarInmuebleApi } from '../services/api'
+import { useMisInmuebles } from '../features/inmuebles/hooks/useMisInmuebles'
+import { useEliminarInmueble } from '../features/inmuebles/hooks/useEliminarInmueble'
 import { InmuebleCard } from '../components/InmuebleCard'
 import { ConfirmModal } from '../components/ConfirmModal'
 import { FadeInView } from '../components/motion/FadeInView'
 import { AnimatedPressable } from '../components/motion/AnimatedPressable'
+import { DataStateView } from '../components/DataStateView'
 
 const DEFAULT_IMAGE = require("../default_images/fachada.jpg");
+
+const mapInmueble = (item: any): Inmueble => ({
+    id_inmueble: item.id_inmueble,
+    titulo: item.titulo,
+    ubicacion: "Morelia, Michoacán",
+    descripcion: item.descripcion || "Sin descripción",
+    precio: parseFloat(item.precio_mensual),
+    estado: item.estado === "DISPONIBLE" ? "publicado" : "pendiente",
+    foto: item.imagenes && item.imagenes.length > 0
+        ? { uri: `${API_URL}${item.imagenes[0].imagen}` }
+        : DEFAULT_IMAGE,
+    rawData: item
+});
 
 // ---- Componente Inicial ----
 
@@ -24,54 +38,41 @@ const MisInmuebles = () => {
     const insets = useSafeAreaInsets()
     const navegacion = useNavigation<any>()
 
-    const queryClient = useQueryClient();
     const { colors, isDark } = useTheme()
 
     const [menuAbierto, setMenuAbierto] = useState<number | null>(null);
     const [confirmarId, setConfirmarId] = useState<number | null>(null);
+    const [userId, setUserId] = useState<string | null>(null);
 
-    const { data: inmuebles = [], isLoading: cargando } = useQuery({
-        queryKey: ['misInmuebles'],
-        queryFn: async () => {
-            const userId = await AsyncStorage.getItem('userId');
-            if (!userId) throw new Error("No hay userId en storage");
-            
-            const data = await obtenerMisInmuebles(userId);
-            
-            return data.map((item: any) => ({
-                id_inmueble: item.id_inmueble,
-                titulo: item.titulo,
-                ubicacion: "Morelia, Michoacán",
-                descripcion: item.descripcion || "Sin descripción",
-                precio: parseFloat(item.precio_mensual),
-                estado: item.estado === "DISPONIBLE" ? "publicado" : "pendiente",
-                foto: item.imagenes && item.imagenes.length > 0 
-                    ? { uri: `${API_URL}${item.imagenes[0].imagen}` } 
-                    : DEFAULT_IMAGE,
-                rawData: item
-            }));
-        }
-    });
+    useEffect(() => {
+        AsyncStorage.getItem('userId').then(setUserId).catch(() => setUserId(null));
+    }, []);
 
-    const mutationEliminar = useMutation({
-        mutationFn: (id: number) => eliminarInmuebleApi(id),
-        onSuccess: () => {
-            setConfirmarId(null);
-            queryClient.invalidateQueries({ queryKey: ['misInmuebles'] });
-            Alert.alert("Éxito", "Inmueble eliminado correctamente.");
-        },
-        onError: (error) => {
-            console.error("[MisInmuebles] Error al eliminar:", error);
-            Alert.alert("Error", "No se pudo eliminar el inmueble.");
-        }
-    });
+    const misInmueblesQuery = useMisInmuebles(userId);
+    const mutationEliminar = useEliminarInmueble(userId);
+
+    const inmuebles = useMemo(
+        () => (misInmueblesQuery.data?.pages ?? []).flatMap((page) => page.items.map(mapInmueble)),
+        [misInmueblesQuery.data],
+    );
+    const cargando = misInmueblesQuery.isLoading;
 
     useEffect(() => {
         const unsubscribe = navegacion.addListener('focus', () => {
-            queryClient.invalidateQueries({ queryKey: ['misInmuebles'] });
+            void misInmueblesQuery.refetch();
         });
         return unsubscribe;
-    }, [navegacion, queryClient]);
+    }, [navegacion, misInmueblesQuery.refetch]);
+
+    const cargarMas = useCallback(() => {
+        if (misInmueblesQuery.hasNextPage && !misInmueblesQuery.isFetchingNextPage) {
+            void misInmueblesQuery.fetchNextPage();
+        }
+    }, [
+        misInmueblesQuery.hasNextPage,
+        misInmueblesQuery.isFetchingNextPage,
+        misInmueblesQuery.fetchNextPage,
+    ]);
 
     const eliminarInmueble = (id: number) => {
         setMenuAbierto(null)
@@ -80,7 +81,10 @@ const MisInmuebles = () => {
 
     const confirmarEliminar = () => {
         if (confirmarId !== null) {
-            mutationEliminar.mutate(confirmarId);
+            mutationEliminar.mutate(confirmarId, {
+                onSuccess: () => setConfirmarId(null),
+                onError: () => setConfirmarId(null),
+            });
         }
     }
 
@@ -99,9 +103,21 @@ const MisInmuebles = () => {
 
     if (cargando) {
         return (
-            <View style={[styles.container, { justifyContent: 'center', alignItems: 'center', backgroundColor: colors.background }]}>
-                <ActivityIndicator size="large" color={colors.buttonMain} />
-                <Text style={{ marginTop: 10, color: colors.textSecondary }}>Cargando tus propiedades...</Text>
+            <View style={[styles.container, { backgroundColor: colors.background }]}>
+                <DataStateView variant="loading" title="Cargando tus propiedades" message="Espera un momento mientras obtenemos tus inmuebles." />
+            </View>
+        );
+    }
+
+    if (misInmueblesQuery.isError && inmuebles.length === 0) {
+        return (
+            <View style={[styles.container, { backgroundColor: colors.background }]}>
+                <DataStateView
+                    variant="error"
+                    title="No se pudieron cargar tus inmuebles"
+                    message="Revisa tu conexión e inténtalo de nuevo."
+                    onRetry={() => { void misInmueblesQuery.refetch(); }}
+                />
             </View>
         );
     }
@@ -119,33 +135,42 @@ const MisInmuebles = () => {
 
             </View>
 
-            {/* Lista */}
-            <ScrollView key={inmuebles.length} showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 170 }}>
-
-                {inmuebles.length === 0 && (
-
+            <FlatList
+                data={inmuebles}
+                keyExtractor={(item) => String(item.id_inmueble)}
+                showsVerticalScrollIndicator={false}
+                contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 170 }}
+                onEndReached={cargarMas}
+                onEndReachedThreshold={0.4}
+                refreshControl={
+                    <RefreshControl
+                        refreshing={misInmueblesQuery.isRefetching && !misInmueblesQuery.isFetchingNextPage}
+                        onRefresh={() => { void misInmueblesQuery.refetch(); }}
+                        colors={[colors.buttonMain]}
+                        tintColor={colors.buttonMain}
+                    />
+                }
+                ListEmptyComponent={
                     <FadeInView delay={30} translateY={14} scaleFrom={0.96} style={styles.vacio}>
-
                         <MaterialCommunityIcons name="home-off" size={64} color={colors.textMuted} />
                         <Text style={[styles.vacioTexto, { color: colors.textSecondary }]}>
                             No tienes inmuebles publicados aún
                         </Text>
-
                         <AnimatedPressable style={styles.btnNuevoVacio} onPress={nuevoInmueble} accessibilityLabel="Agregar mi primer inmueble">
                             <Text style={styles.btnNuevoVacioTexto}>
                                 Agregar mi primer inmueble
                             </Text>
                         </AnimatedPressable>
-
                     </FadeInView>
-
-                )}
-
-                {inmuebles.map((inmueble: Inmueble, idx: number) => (
-
-                    <View key={inmueble.id_inmueble}>
-
-                        <InmuebleCard 
+                }
+                ListFooterComponent={
+                    misInmueblesQuery.isFetchingNextPage ? (
+                        <ActivityIndicator style={{ marginVertical: 16 }} color={colors.buttonMain} />
+                    ) : null
+                }
+                renderItem={({ item: inmueble, index: idx }) => (
+                    <View>
+                        <InmuebleCard
                             inmueble={inmueble}
                             index={idx}
                             rightAction={
@@ -159,21 +184,15 @@ const MisInmuebles = () => {
                                 </TouchableOpacity>
                             }
                         />
-
-                        {/* Menu desplegable */}
                         {menuAbierto === inmueble.id_inmueble && (
-
                             <FadeInView duration={160} translateY={-6} scaleFrom={0.96} style={[styles.menuDesplegable, { backgroundColor: colors.cardBackground, shadowColor: isDark ? 'transparent' : palette.black, borderColor: colors.border, borderWidth: isDark ? 1 : 0 }]}>
-
                                 <TouchableOpacity style={styles.menuItem} accessibilityRole="button" accessibilityLabel={`Editar ${inmueble.titulo}`} onPress={() => editarInmueble(inmueble)}>
                                     <MaterialCommunityIcons name="pencil" size={18} color={colors.buttonMain}/>
                                     <Text style={[styles.menuItemTexto, { color: colors.textPrimary }]}>
                                         Editar
                                     </Text>
                                 </TouchableOpacity>
-
                                 <View style={[styles.menuDivider, { backgroundColor: colors.border }]} />
-
                                 <TouchableOpacity style={styles.menuItem} accessibilityRole="button" accessibilityLabel={`Eliminar ${inmueble.titulo}`} onPress={() => eliminarInmueble(inmueble.id_inmueble)}>
                                     <MaterialCommunityIcons name="trash-can" size={18} color={colors.error}/>
                                     <Text style={[styles.menuItemTexto, { color: colors.error }]}>
@@ -183,9 +202,8 @@ const MisInmuebles = () => {
                             </FadeInView>
                         )}
                     </View>
-                ))}
-
-            </ScrollView>
+                )}
+            />
 
             {inmuebles.length > 0 && (
                 <AnimatedPressable

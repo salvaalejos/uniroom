@@ -269,12 +269,19 @@ export const paymentRoutes = new Elysia({ prefix: "/payments" })
       return { error: "No se pudo eliminar la tarjeta" };
     }
   })
-  .get("/history", async ({ user, set }) => {
+  .get("/history", async ({ query, user, set }) => {
     try {
       if (user.rol !== "ARRENDADOR") {
         set.status = 403;
         return { error: "Solo los arrendadores tienen historial de ingresos" };
       }
+      const paginationRequested = query.page !== undefined || query.limit !== undefined;
+      const pageNumber = Math.max(1, parseInt(query.page ?? "1", 10) || 1);
+      const pageSize = Math.min(50, Math.max(1, parseInt(query.limit ?? "10", 10) || 10));
+      const total = paginationRequested
+        ? await db.transaccion.count({ where: { id_receptor: user.id_usuario } })
+        : 0;
+
       const transacciones = await db.transaccion.findMany({
         where: { id_receptor: user.id_usuario },
         orderBy: { fecha_creacion: "desc" },
@@ -282,13 +289,34 @@ export const paymentRoutes = new Elysia({ prefix: "/payments" })
           inmueble: { select: { titulo: true } },
           usuario: { select: { nombre: true, apellidos: true } },
         },
+        ...(paginationRequested
+          ? { skip: (pageNumber - 1) * pageSize, take: pageSize }
+          : {}),
       });
-      return { transacciones };
+
+      if (!paginationRequested) {
+        return { transacciones };
+      }
+
+      const hasMore = pageNumber * pageSize < total;
+      return {
+        transacciones,
+        page: pageNumber,
+        limit: pageSize,
+        total,
+        hasMore,
+        nextPage: hasMore ? pageNumber + 1 : null,
+      };
     } catch (error) {
       console.error("Error obteniendo historial de pagos:", error);
       set.status = 500;
       return { error: "No se pudo obtener el historial" };
     }
+  }, {
+    query: t.Object({
+      page: t.Optional(t.String()),
+      limit: t.Optional(t.String()),
+    }),
   })
   .post(
     "/process-renta",

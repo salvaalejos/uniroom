@@ -1,9 +1,10 @@
 import { palette } from '../theme/palette';
-import React, { useState, useEffect } from 'react';
-import { View, Text, FlatList, StyleSheet, ActivityIndicator, TouchableOpacity, Alert } from 'react-native';
-import { obtenerMisCitas, decidirRenta, cancelarCita } from '../services/api';
+import React, { useCallback } from 'react';
+import { View, Text, FlatList, StyleSheet, ActivityIndicator, TouchableOpacity, Alert, RefreshControl } from 'react-native';
 import { useTheme } from '../context/ThemeContext';
-import { Button } from '../ui/Button';
+import { useMisCitas } from '../features/citas/hooks/useMisCitas';
+import { useCancelarCita, useDecisionRenta } from '../features/citas/hooks/useCitasMutations';
+import { DataStateView } from '../components/DataStateView';
 
 type Cita = {
   id_cita: string;
@@ -15,39 +16,94 @@ type Cita = {
   estado_renta?: string;
 };
 
+type CitaCardProps = {
+  cita: Cita;
+  colors: any;
+  procesando: boolean;
+  onDecision: (id: string, decision: 'APROBADO' | 'RECHAZADO') => void;
+  onCancelar: (id: string, titulo: string) => void;
+};
+
+const CitaCard = React.memo(({ cita, colors, procesando, onDecision, onCancelar }: CitaCardProps) => (
+  <View style={[styles.card, { backgroundColor: colors.cardBackground }]}>
+    <Text style={[styles.property, { color: colors.textPrimary }]}>{cita.inmueble.titulo}</Text>
+    <Text style={[styles.date, { color: colors.textSecondary }]}>{new Date(cita.fecha_hora).toLocaleString()}</Text>
+    <Text style={[styles.status, { color: cita.estado === 'ACEPTADA' ? palette.success : cita.estado === 'RECHAZADA' ? palette.errorStrong : palette.gold }]}>
+      Estado: {cita.estado}
+    </Text>
+    {cita.estado_renta && (
+      <Text style={[styles.statusRenta, { color: cita.estado_renta === 'APROBADO' ? colors.success : colors.error }]}>
+        Renta: {cita.estado_renta}
+      </Text>
+    )}
+
+    {!cita.estudiante && cita.estado === 'PENDIENTE' && (
+      <View style={styles.actionsContainer}>
+        <TouchableOpacity
+          style={[styles.btnAction, styles.btnReject]}
+          onPress={() => onCancelar(cita.id_cita, cita.inmueble.titulo)}
+          disabled={procesando}
+          accessibilityRole="button"
+          accessibilityLabel={`Cancelar solicitud de cita para ${cita.inmueble.titulo}`}
+          accessibilityState={{ disabled: procesando }}
+        >
+          <Text style={styles.btnActionText}>Cancelar solicitud de cita</Text>
+        </TouchableOpacity>
+      </View>
+    )}
+
+    {cita.estudiante && cita.estado === 'ACEPTADA' && !cita.estado_renta && (
+      <View style={styles.actionsContainer}>
+        <TouchableOpacity
+          style={[styles.btnAction, styles.btnApprove]}
+          onPress={() => onDecision(cita.id_cita, 'APROBADO')}
+          disabled={procesando}
+          accessibilityRole="button"
+          accessibilityLabel={`Aprobar renta para ${cita.estudiante.nombre} ${cita.estudiante.apellidos}`}
+          accessibilityState={{ disabled: procesando }}
+        >
+          <Text style={styles.btnActionText}>Aprobar Renta</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={[styles.btnAction, styles.btnReject]}
+          onPress={() => onDecision(cita.id_cita, 'RECHAZADO')}
+          disabled={procesando}
+          accessibilityRole="button"
+          accessibilityLabel={`Rechazar renta para ${cita.estudiante.nombre} ${cita.estudiante.apellidos}`}
+          accessibilityState={{ disabled: procesando }}
+        >
+          <Text style={styles.btnActionText}>Rechazar</Text>
+        </TouchableOpacity>
+      </View>
+    )}
+  </View>
+));
+
+CitaCard.displayName = 'CitaCard';
+
 export default function CalendarScreen() {
   const { colors } = useTheme();
-  const [citas, setCitas] = useState<Cita[]>([]);
-  const [loading, setLoading] = useState(true);
+  const citasQuery = useMisCitas();
+  const decisionMutation = useDecisionRenta();
+  const cancelarMutation = useCancelarCita();
+  const citas = (citasQuery.data ?? []) as Cita[];
+  const procesando = decisionMutation.isPending || cancelarMutation.isPending;
 
-  useEffect(() => {
-    cargarCitas();
-  }, []);
+  const handleDecisionRenta = useCallback((id_cita: string, decision: 'APROBADO' | 'RECHAZADO') => {
+    decisionMutation.mutate(
+      { citaId: id_cita, decision: decision === 'APROBADO' ? 'APROBAR' : 'RECHAZAR' },
+      {
+        onSuccess: () => {
+          Alert.alert('Éxito', `Se ha ${decision.toLowerCase()} al estudiante para rentar.`);
+        },
+        onError: (error: any) => {
+          Alert.alert('Error', error.message || 'No se pudo registrar la decisión');
+        },
+      },
+    );
+  }, [decisionMutation.mutate]);
 
-  const cargarCitas = async () => {
-    try {
-      const data = await obtenerMisCitas();
-      setCitas(data);
-    } catch (error) {
-      console.error(error);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleDecisionRenta = async (id_cita: string, decision: 'APROBADO' | 'RECHAZADO') => {
-    try {
-      setLoading(true);
-      await decidirRenta(id_cita, decision);
-      Alert.alert('Éxito', `Se ha ${decision.toLowerCase()} al estudiante para rentar.`);
-      await cargarCitas();
-    } catch (error: any) {
-      Alert.alert('Error', error.message || 'No se pudo registrar la decisión');
-      setLoading(false);
-    }
-  };
-
-  const handleCancelarCita = (id_cita: string, titulo: string) => {
+  const handleCancelarCita = useCallback((id_cita: string, titulo: string) => {
     Alert.alert(
       '¿Cancelar solicitud de cita?',
       `Tu cita para visitar "${titulo}" aún está pendiente de aprobación o rechazo. ¿Deseas cancelarla?`,
@@ -56,92 +112,75 @@ export default function CalendarScreen() {
         {
           text: 'Sí, cancelar',
           style: 'destructive',
-          onPress: async () => {
-            try {
-              setLoading(true);
-              await cancelarCita(id_cita);
-              Alert.alert('Cita cancelada', 'Tu solicitud de cita pendiente fue cancelada correctamente.');
-              await cargarCitas();
-            } catch (error: any) {
-              Alert.alert('Error', error.message || 'No se pudo cancelar la cita');
-              setLoading(false);
-            }
+          onPress: () => {
+            cancelarMutation.mutate(id_cita, {
+              onSuccess: () => {
+                Alert.alert('Cita cancelada', 'Tu solicitud de cita pendiente fue cancelada correctamente.');
+              },
+              onError: (error: any) => {
+                Alert.alert('Error', error.message || 'No se pudo cancelar la cita');
+              },
+            });
           },
         },
-      ]
+      ],
     );
-  };
+  }, [cancelarMutation.mutate]);
 
-  if (loading) return <ActivityIndicator style={{ marginTop: 50 }} />;
+  if (citasQuery.isLoading) return <DataStateView variant="loading" title="Cargando citas" message="Consultando tus visitas programadas." />;
+
+  if (citasQuery.isError && citas.length === 0) {
+    return (
+      <DataStateView
+        variant="error"
+        title="No se pudieron cargar las citas"
+        message="Revisa tu conexión e inténtalo de nuevo."
+        onRetry={() => { void citasQuery.refetch(); }}
+      />
+    );
+  }
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Calendario de Citas</Text>
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <Text style={[styles.title, { color: colors.textPrimary }]} accessibilityRole="header">Calendario de Citas</Text>
       <FlatList
         data={citas}
         keyExtractor={(item) => item.id_cita}
         renderItem={({ item }) => (
-          <View style={styles.card}>
-            <Text style={styles.property}>{item.inmueble.titulo}</Text>
-            <Text style={styles.date}>{new Date(item.fecha_hora).toLocaleString()}</Text>
-            <Text style={[styles.status, { color: item.estado === 'ACEPTADA' ? palette.success : item.estado === 'RECHAZADA' ? palette.errorStrong : palette.gold }]}>
-              Estado: {item.estado}
-            </Text>
-            {item.estado_renta && (
-              <Text style={[styles.statusRenta, { color: item.estado_renta === 'APROBADO' ? colors.success : colors.error }]}>
-                Renta: {item.estado_renta}
-              </Text>
-            )}
-
-            {/* Si es estudiante (no tiene objeto estudiante sino anfitrion) y la cita está PENDIENTE */}
-            {!item.estudiante && item.estado === 'PENDIENTE' && (
-              <View style={styles.actionsContainer}>
-                <TouchableOpacity
-                  style={[styles.btnAction, styles.btnReject]}
-                  onPress={() => handleCancelarCita(item.id_cita, item.inmueble.titulo)}
-                >
-                  <Text style={styles.btnActionText}>Cancelar solicitud de cita</Text>
-                </TouchableOpacity>
-              </View>
-            )}
-
-            {/* Si es arrendador (tiene estudiante), la cita fue aceptada y no hay decisión de renta aún */}
-            {item.estudiante && item.estado === 'ACEPTADA' && !item.estado_renta && (
-              <View style={styles.actionsContainer}>
-                <TouchableOpacity 
-                  style={[styles.btnAction, styles.btnApprove]}
-                  onPress={() => handleDecisionRenta(item.id_cita, 'APROBADO')}
-                >
-                  <Text style={styles.btnActionText}>Aprobar Renta</Text>
-                </TouchableOpacity>
-                <TouchableOpacity 
-                  style={[styles.btnAction, styles.btnReject]}
-                  onPress={() => handleDecisionRenta(item.id_cita, 'RECHAZADO')}
-                >
-                  <Text style={styles.btnActionText}>Rechazar</Text>
-                </TouchableOpacity>
-              </View>
-            )}
-          </View>
+          <CitaCard
+            cita={item}
+            colors={colors}
+            procesando={procesando}
+            onDecision={handleDecisionRenta}
+            onCancelar={handleCancelarCita}
+          />
         )}
-        ListEmptyComponent={<Text style={[styles.empty, { color: colors.textSecondary }]}>No hay citas programadas.</Text>}
+        refreshControl={
+          <RefreshControl
+            refreshing={citasQuery.isRefetching}
+            onRefresh={() => { void citasQuery.refetch(); }}
+            colors={[colors.buttonMain]}
+            tintColor={colors.buttonMain}
+          />
+        }
+        ListEmptyComponent={<DataStateView variant="empty" compact title="Sin citas" message="No hay citas programadas." />}
       />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: palette.gray50, paddingHorizontal: 16, paddingTop: 20, marginTop: 25 },
-  title: { fontSize: 25, fontWeight: 'bold', marginBottom: 16, color: palette.brandNavy },
-  card: { backgroundColor: palette.white, borderRadius: 12, padding: 16, marginBottom: 12, elevation: 2 },
+  container: { flex: 1, paddingHorizontal: 16, paddingTop: 20, marginTop: 25 },
+  title: { fontSize: 25, fontWeight: 'bold', marginBottom: 16 },
+  card: { borderRadius: 12, padding: 16, marginBottom: 12, elevation: 2 },
   property: { fontSize: 18, fontWeight: '600', marginBottom: 4 },
-  date: { fontSize: 14, color: palette.gray600, marginBottom: 4 },
+  date: { fontSize: 14, marginBottom: 4 },
   status: { fontSize: 14, fontWeight: '500' },
   statusRenta: { fontSize: 14, fontWeight: 'bold', marginTop: 4 },
-  empty: { textAlign: 'center', marginTop: 40, color: palette.gray500 },
+  empty: { textAlign: 'center', marginTop: 40 },
   actionsContainer: { flexDirection: 'row', gap: 10, marginTop: 12 },
-  btnAction: { flex: 1, paddingVertical: 8, borderRadius: 8, alignItems: 'center' },
+  btnAction: { flex: 1, minHeight: 48, paddingHorizontal: 12, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   btnApprove: { backgroundColor: palette.success },
   btnReject: { backgroundColor: palette.errorStrong },
-  btnActionText: { color: palette.white, fontWeight: '600', fontSize: 14 }
+  btnActionText: { color: palette.white, fontWeight: '600', fontSize: 14, textAlign: 'center' }
 });

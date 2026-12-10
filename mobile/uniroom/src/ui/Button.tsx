@@ -11,10 +11,11 @@ import {
     ViewStyle,
 } from 'react-native';
 import { useTheme } from '../context/ThemeContext';
+import type { WebButtonProps } from './designSystem';
 import { controlSizes, fonts, radius } from './tokens';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
-export type ButtonSize = 'small' | 'medium' | 'large';
+export type ButtonVariant = NonNullable<WebButtonProps['variant']> | 'ghost' | 'danger';
+export type ButtonSize = NonNullable<WebButtonProps['size']>;
 
 export interface ButtonProps extends Omit<PressableProps, 'children' | 'style'> {
     variant?: ButtonVariant;

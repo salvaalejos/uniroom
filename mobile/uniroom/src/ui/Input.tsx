@@ -9,9 +9,10 @@ import {
     ViewStyle,
 } from 'react-native';
 import { useTheme } from '../context/ThemeContext';
+import type { WebInputProps } from './designSystem';
 import { controlSizes, fonts, radius, spacing } from './tokens';
 
-export type InputSize = 'small' | 'medium' | 'large';
+export type InputSize = NonNullable<WebInputProps['inputSize']>;
 
 export interface InputProps extends Omit<TextInputProps, 'style'> {
     id?: string;
@@ -98,6 +99,7 @@ export const Input = ({
                         styles.message,
                         { color: error ? colors.error : success ? colors.success : colors.textSecondary },
                     ]}
+                    accessibilityLiveRegion={error ? 'polite' : 'none'}
                 >
                     {message}
                 </Text>

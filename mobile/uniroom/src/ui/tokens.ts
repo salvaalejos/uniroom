@@ -1,6 +1,8 @@
-import { uniroomieTokens } from 'uniroomie-design-system';
+import { uniroomieTokens } from './designSystem';
 
 const toNumber = (value: string) => parseInt(value, 10);
+
+export const minTouchTarget = 48;
 
 export const brandTokens = {
     orange: '#FC5D1F',
@@ -57,9 +59,9 @@ export const lineHeights = {
 } as const;
 
 export const controlSizes = {
-    small: { minHeight: 32, paddingVertical: 6, paddingHorizontal: 12, fontSize: fontSizes.sm },
-    medium: { minHeight: 40, paddingVertical: 9, paddingHorizontal: 16, fontSize: fontSizes.md },
-    large: { minHeight: 48, paddingVertical: 12, paddingHorizontal: 20, fontSize: fontSizes.md },
+    small: { minHeight: minTouchTarget, paddingVertical: 10, paddingHorizontal: 14, fontSize: fontSizes.sm },
+    medium: { minHeight: minTouchTarget, paddingVertical: 12, paddingHorizontal: 18, fontSize: fontSizes.md },
+    large: { minHeight: 52, paddingVertical: 14, paddingHorizontal: 22, fontSize: fontSizes.md },
 } as const;
 
 export const typography = {

@@ -1,21 +1,18 @@
 import React from 'react';
 import { Pressable, StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
 import { useTheme } from '../context/ThemeContext';
+import type { WebNavbarProps } from './designSystem';
 import { fonts, radius, spacing } from './tokens';
 
-export interface NavbarItem {
-    id: string;
-    label: string;
-    href?: string;
-}
+export type NavbarItem = NonNullable<WebNavbarProps['items']>[number];
 
 export interface NavbarProps {
     brand?: string;
     items: NavbarItem[];
     activeItem?: string;
-    variant?: 'light' | 'dark';
+    variant?: NonNullable<WebNavbarProps['variant']>;
     action?: React.ReactNode;
-    onNavigate?: (id: string, href?: string) => void;
+    onNavigate?: WebNavbarProps['onNavigate'];
     style?: StyleProp<ViewStyle>;
 }
 
