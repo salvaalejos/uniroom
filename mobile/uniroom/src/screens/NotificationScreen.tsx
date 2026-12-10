@@ -7,13 +7,40 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { socketService } from '../services/websocketService';
-import { obtenerMisCitas, actualizarEstadoCita, marcarCitaRealizada, decisionRenta, crearCalificacionEstudiante, obtenerPerfil, cancelarCita } from '../services/api';
+import { obtenerPerfil } from '../services/api';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useNotifications } from '../context/NotificationContext';
 import { useTheme } from '../context/ThemeContext';
 import { API_BASE_URL as BACKEND_URL } from '../config';
 import { Notificacion, ContactoType } from '../types/notifications';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useNotificaciones } from '../features/notificaciones/hooks/useNotificaciones';
+import { useActualizarEstadoCita, useCancelarCita, useDecisionRenta, useMarcarCitaRealizada } from '../features/citas/hooks/useCitasMutations';
+import { useCrearCalificacionEstudiante } from '../features/calificaciones/hooks/useCrearCalificacion';
+import { useWebModalA11y } from '../accessibility/useWebModalA11y';
+import { Controller, useForm, useWatch } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { calificacionSchema, type CalificacionFormValues } from '../forms/schemas/calificacion';
+import { reporteSchema, type ReporteFormValues } from '../forms/schemas/reporte';
+import { DataStateView } from '../components/DataStateView';
+
+const mapNotificacion = (notif: any): Notificacion => {
+  const d = new Date(notif.fecha_creacion);
+  const nombreFinal = notif.remitente
+    ? `${notif.remitente.nombre} ${notif.remitente.apellidos}`
+    : notif.remitente_nombre;
+  return {
+    id: notif.id.toString(),
+    tipo: notif.tipo || 'mensaje',
+    titulo: notif.titulo,
+    mensaje: notif.mensaje,
+    leida: notif.visto,
+    remitente: nombreFinal,
+    remitenteFoto: notif.remitente?.foto,
+    fecha: `${d.getDate()}/${d.getMonth() + 1} ${d.getHours()}:${d.getMinutes().toString().padStart(2, '0')}`,
+    relacionado_a: notif.relacionado_a,
+    datosExtra: { ...notif, estado: notif.estado_cita },
+  };
+};
 
 export default function NotificationScreen() {
   const navigation = useNavigation<any>();
@@ -22,26 +49,45 @@ export default function NotificationScreen() {
   const [notificacionSeleccionada, setNotificacionSeleccionada] = useState<Notificacion | null>(null);
   const { refreshUnreadCount } = useNotifications();
   const { colors, isDark } = useTheme();
-  const queryClient = useQueryClient();
-  
+
   const [userId, setUserId] = useState<string>("");
   const [userRole, setUserRole] = useState<"estudiante" | "anfitrion">("estudiante");
 
   const [modalVisible, setModalVisible] = useState(false);
   const [modalFormularioVisible, setModalFormularioVisible] = useState(false);
-  const [nuevoTitulo, setNuevoTitulo] = useState("");
-  const [nuevoMensaje, setNuevoMensaje] = useState("");
   const [contactos, setContactos] = useState<ContactoType[]>([]);
-  const [destinatarioSeleccionado, setDestinatarioSeleccionado] = useState<string | null>(null);
+
+  const {
+    control: reporteControl,
+    handleSubmit: handleReporteSubmit,
+    reset: resetReporteForm,
+    setValue: setReporteValue,
+    formState: { errors: reporteErrors },
+  } = useForm<ReporteFormValues>({
+    resolver: zodResolver(reporteSchema),
+    defaultValues: { destinatario: '', titulo: '', mensaje: '' },
+  });
+  const destinatarioSeleccionado = useWatch({ control: reporteControl, name: 'destinatario' }) || null;
 
   // Nuevos estados para calificación de estudiante
   const [modalCalificarEstudianteVisible, setModalCalificarEstudianteVisible] = useState(false);
   const [estudianteACalificar, setEstudianteACalificar] = useState<{ id: string; nombre: string } | null>(null);
-  const [ratingEstudiante, setRatingEstudiante] = useState(0);
-  const [comentarioEstudiante, setComentarioEstudiante] = useState("");
   const [enviandoCalificacion, setEnviandoCalificacion] = useState(false);
   const [procesandoAccion, setProcesandoAccion] = useState(false);
   const [ratingEstudianteMap, setRatingEstudianteMap] = useState<Record<string, number>>({});
+
+  const {
+    control: ratingControl,
+    handleSubmit: handleRatingSubmit,
+    reset: resetRatingForm,
+    setValue: setRatingValue,
+    formState: { errors: ratingErrors },
+  } = useForm<CalificacionFormValues>({
+    resolver: zodResolver(calificacionSchema),
+    defaultValues: { calificacion: 0, comentario: '' },
+  });
+  const ratingEstudiante = useWatch({ control: ratingControl, name: 'calificacion' });
+  const comentarioEstudiante = useWatch({ control: ratingControl, name: 'comentario' });
 
   // Ref para acceder al userRole actual dentro de los listeners
   const userRoleRef = useRef(userRole);
@@ -52,42 +98,23 @@ export default function NotificationScreen() {
   const [citasOcultas, setCitasOcultas] = useState<string[]>([]);
   const [citasLeidas, setCitasLeidas] = useState<string[]>([]);
 
-  // Notificaciones con TanStack Query
-  const notifsQuery = useQuery({
-    queryKey: ['notificaciones', userId],
-    queryFn: async () => {
-      const token = await AsyncStorage.getItem('token');
-      const respuesta = await fetch(`${BACKEND_URL}/api/notificaciones/${userId}`, {
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-      if (!respuesta.ok) throw new Error("Error al cargar notificaciones");
-      const datos = await respuesta.json();
-      const formateadas: Notificacion[] = datos.map((notif: any) => {
-        const d = new Date(notif.fecha_creacion);
-        const nombreFinal = notif.remitente
-          ? `${notif.remitente.nombre} ${notif.remitente.apellidos}`
-          : notif.remitente_nombre;
-        return {
-          id: notif.id.toString(),
-          tipo: notif.tipo || 'mensaje',
-          titulo: notif.titulo,
-          mensaje: notif.mensaje,
-          leida: notif.visto,
-          remitente: nombreFinal,
-          remitenteFoto: notif.remitente?.foto,
-          fecha: `${d.getDate()}/${d.getMonth() + 1} ${d.getHours()}:${d.getMinutes().toString().padStart(2, '0')}`,
-          relacionado_a: notif.relacionado_a,
-          datosExtra: { ...notif, estado: notif.estado_cita }
-        };
-      });
-      return formateadas;
-    },
-    enabled: !!userId,
-  });
+  const notifsQuery = useNotificaciones(userId);
+
+  const actualizarEstadoMutation = useActualizarEstadoCita();
+  const cancelarCitaMutation = useCancelarCita();
+  const decisionMutation = useDecisionRenta();
+  const marcarRealizadaMutation = useMarcarCitaRealizada();
+  const calificarMutation = useCrearCalificacionEstudiante();
+
+  useWebModalA11y(modalVisible, () => setModalVisible(false));
+  useWebModalA11y(modalFormularioVisible, () => setModalFormularioVisible(false));
+  useWebModalA11y(modalCalificarEstudianteVisible, () => setModalCalificarEstudianteVisible(false));
 
   useEffect(() => {
     if (notifsQuery.data) {
-      setNotificaciones(notifsQuery.data);
+      setNotificaciones(
+        notifsQuery.data.pages.flatMap((page) => page.items.map(mapNotificacion)),
+      );
     }
   }, [notifsQuery.data]);
 
@@ -273,6 +300,12 @@ export default function NotificationScreen() {
     await notifsQuery.refetch();
   };
 
+  const cargarMasNotificaciones = () => {
+    if (notifsQuery.hasNextPage && !notifsQuery.isFetchingNextPage) {
+      void notifsQuery.fetchNextPage();
+    }
+  };
+
   const onRefresh = async () => {
     if (userId) {
       await cargarTodo();
@@ -330,49 +363,56 @@ export default function NotificationScreen() {
     }
   };
 
-  const handleCalificarEstudiante = async () => {
-    if (!estudianteACalificar || ratingEstudiante === 0) {
+  const onSubmitCalificarEstudiante = (values: CalificacionFormValues) => {
+    if (!estudianteACalificar || values.calificacion === 0) {
       Alert.alert("Error", "Por favor selecciona una calificación");
       return;
     }
 
     setEnviandoCalificacion(true);
-    try {
-      await crearCalificacionEstudiante({
+    calificarMutation.mutate(
+      {
         id_estudiante: estudianteACalificar.id,
-        calificacion: ratingEstudiante,
-        comentario: comentarioEstudiante || undefined,
-      });
-      Alert.alert("Éxito", "Has calificado al estudiante correctamente");
-      setModalCalificarEstudianteVisible(false);
-      setEstudianteACalificar(null);
-      setRatingEstudiante(0);
-      setComentarioEstudiante("");
-
-      if (userId) await cargarTodo();
-    } catch (error: any) {
-      Alert.alert("Error", error.message);
-    } finally {
-      setEnviandoCalificacion(false);
-    }
+        calificacion: values.calificacion,
+        comentario: values.comentario.trim() || undefined,
+      },
+      {
+        onSuccess: () => {
+          Alert.alert("Éxito", "Has calificado al estudiante correctamente");
+          setModalCalificarEstudianteVisible(false);
+          setEstudianteACalificar(null);
+          resetRatingForm({ calificacion: 0, comentario: '' });
+          if (userId) void cargarTodo();
+        },
+        onError: (error: any) => {
+          Alert.alert("Error", error.message);
+        },
+        onSettled: () => setEnviandoCalificacion(false),
+      },
+    );
   };
 
-  const responderSolicitud = async (notif: Notificacion, aceptar: boolean, motivoRechazo?: string) => {
+  const handleCalificarEstudiante = handleRatingSubmit(onSubmitCalificarEstudiante);
+
+  const responderSolicitud = (notif: Notificacion, aceptar: boolean, motivoRechazo?: string) => {
     const citaId = notif.relacionado_a || notif.datosExtra?.id_cita || notif.id;
     if (!citaId || procesandoAccion) return;
 
     setProcesandoAccion(true);
-    try {
-      const nuevoEstado = aceptar ? 'ACEPTADA' : 'RECHAZADA';
-      await actualizarEstadoCita(citaId, nuevoEstado, motivoRechazo);
-      Alert.alert(aceptar ? 'Cita aceptada' : 'Cita rechazada', 'Se ha notificado al solicitante.');
-      setModalVisible(false);
-      if(userId) await cargarTodo();
-    } catch (error: any) {
-      Alert.alert('Error', error.message);
-    } finally {
-      setProcesandoAccion(false);
-    }
+    actualizarEstadoMutation.mutate(
+      { citaId, estado: aceptar ? 'ACEPTADA' : 'RECHAZADA', motivoRechazo },
+      {
+        onSuccess: () => {
+          Alert.alert(aceptar ? 'Cita aceptada' : 'Cita rechazada', 'Se ha notificado al solicitante.');
+          setModalVisible(false);
+          if (userId) void cargarTodo();
+        },
+        onError: (error: any) => {
+          Alert.alert('Error', error.message);
+        },
+        onSettled: () => setProcesandoAccion(false),
+      },
+    );
   };
 
   // Cancelar cita pendiente (estudiante)
@@ -388,80 +428,75 @@ export default function NotificationScreen() {
         {
           text: 'Sí, cancelar',
           style: 'destructive',
-          onPress: async () => {
+          onPress: () => {
             setProcesandoAccion(true);
-            try {
-              await cancelarCita(citaId);
-              Alert.alert('Solicitud cancelada', 'Tu solicitud de cita pendiente ha sido cancelada.');
-              setModalVisible(false);
-              queryClient.invalidateQueries({ queryKey: ['inmueblesMapa'] });
-              if (notif.datosExtra?.propiedadId) {
-                queryClient.invalidateQueries({ queryKey: ['permisoRenta', notif.datosExtra.propiedadId] });
-              }
-              if (userId) await cargarTodo();
-            } catch (error: any) {
-              Alert.alert('Error', error.message || 'No se pudo cancelar la solicitud');
-            } finally {
-              setProcesandoAccion(false);
-            }
+            cancelarCitaMutation.mutate(citaId, {
+              onSuccess: () => {
+                Alert.alert('Solicitud cancelada', 'Tu solicitud de cita pendiente ha sido cancelada.');
+                setModalVisible(false);
+                if (userId) void cargarTodo();
+              },
+              onError: (error: any) => {
+                Alert.alert('Error', error.message || 'No se pudo cancelar la solicitud');
+              },
+              onSettled: () => setProcesandoAccion(false),
+            });
           },
         },
       ]
     );
   };
 
-  // Marcar cita como realizada
-  const marcarRealizada = async (notif: Notificacion) => {
+  const marcarRealizada = (notif: Notificacion) => {
     const citaId = notif.relacionado_a || notif.datosExtra?.id_cita || notif.id;
     if (!citaId || procesandoAccion) return;
 
     setProcesandoAccion(true);
-    try {
-      await marcarCitaRealizada(citaId);
-      Alert.alert('Visita registrada', 'Ahora puedes decidir si autorizas al estudiante para rentar.');
-      setModalVisible(false);
-      if(userId) await cargarTodo();
-    } catch (error: any) {
-      Alert.alert('Error', error.message);
-    } finally {
-      setProcesandoAccion(false);
-    }
+    marcarRealizadaMutation.mutate(citaId, {
+      onSuccess: () => {
+        Alert.alert('Visita registrada', 'Ahora puedes decidir si autorizas al estudiante para rentar.');
+        setModalVisible(false);
+        if (userId) void cargarTodo();
+      },
+      onError: (error: any) => {
+        Alert.alert('Error', error.message);
+      },
+      onSettled: () => setProcesandoAccion(false),
+    });
   };
 
-  // Decisión de renta (aprobar/rechazar)
-  const responderDecisionRenta = async (notif: Notificacion, aprobar: boolean) => {
+  const responderDecisionRenta = (notif: Notificacion, aprobar: boolean) => {
     const citaId = notif.relacionado_a || notif.datosExtra?.id_cita || notif.id;
     if (!citaId || procesandoAccion) return;
 
     setProcesandoAccion(true);
-    try {
-      await decisionRenta(citaId, aprobar ? 'APROBAR' : 'RECHAZAR');
-      Alert.alert(
-        aprobar ? 'Renta aprobada' : 'Renta rechazada',
-        aprobar
-          ? `Has autorizado a ${notif.datosExtra?.estudianteNombre || 'el estudiante'} para rentar ${notif.datosExtra?.propiedadTitulo || 'tu propiedad'}.`
-          : `Has rechazado la renta.`
-      );
-      setModalVisible(false);
-      if(userId) await cargarTodo();
-    } catch (error: any) {
-      Alert.alert('Error', error.message);
-    } finally {
-      setProcesandoAccion(false);
-    }
+    decisionMutation.mutate(
+      { citaId, decision: aprobar ? 'APROBAR' : 'RECHAZAR' },
+      {
+        onSuccess: () => {
+          Alert.alert(
+            aprobar ? 'Renta aprobada' : 'Renta rechazada',
+            aprobar
+              ? `Has autorizado a ${notif.datosExtra?.estudianteNombre || 'el estudiante'} para rentar ${notif.datosExtra?.propiedadTitulo || 'tu propiedad'}.`
+              : `Has rechazado la renta.`,
+          );
+          setModalVisible(false);
+          if (userId) void cargarTodo();
+        },
+        onError: (error: any) => {
+          Alert.alert('Error', error.message);
+        },
+        onSettled: () => setProcesandoAccion(false),
+      },
+    );
   };
 
-  const enviarReporte = async () => {
+  const onSubmitReporte = async (values: ReporteFormValues) => {
     if (userRole === 'estudiante' && contactos.length === 0) {
       Alert.alert("Acceso Restringido", "Solo puedes enviar reportes si tienes una renta activa con un arrendador.");
       return;
     }
 
-    if (!destinatarioSeleccionado || nuevoTitulo.trim() === "" || nuevoMensaje.trim() === "") {
-      Alert.alert("Campos incompletos", "Por favor completa todos los campos del reporte.");
-      return;
-    }
-    
     try {
       const token = await AsyncStorage.getItem('token');
       const userName = await AsyncStorage.getItem('userName') || "Usuario";
@@ -473,9 +508,9 @@ export default function NotificationScreen() {
           'Authorization': `Bearer ${token}`
         },
         body: JSON.stringify({
-          usuario_id: destinatarioSeleccionado,
-          titulo: nuevoTitulo,
-          mensaje: nuevoMensaje,
+          usuario_id: values.destinatario,
+          titulo: values.titulo,
+          mensaje: values.mensaje,
           tipo: "REPORTE",
           remitente_nombre: userName,
         }),
@@ -487,16 +522,16 @@ export default function NotificationScreen() {
         // Notificar en tiempo real vía WebSocket
         socketService.emit('enviar_mensaje', {
           id: notifCreada.id,
-          usuario_id: destinatarioSeleccionado,
-          destinatario_id: destinatarioSeleccionado,
-          titulo: nuevoTitulo,
-          mensaje: nuevoMensaje,
+          usuario_id: values.destinatario,
+          destinatario_id: values.destinatario,
+          titulo: values.titulo,
+          mensaje: values.mensaje,
           remitente_nombre: userName,
           tipo: "REPORTE"
         });
 
         Alert.alert("¡Enviado!", "Tu mensaje ha sido enviado exitosamente.");
-        setNuevoTitulo(""); setNuevoMensaje(""); setDestinatarioSeleccionado(null);
+        resetReporteForm();
         setModalFormularioVisible(false);
         if(userId) cargarTodo();
       }
@@ -504,6 +539,8 @@ export default function NotificationScreen() {
       Alert.alert("Error de conexión", "No se pudo conectar con el servidor.");
     }
   };
+
+  const enviarReporte = handleReporteSubmit(onSubmitReporte);
 
   // --- BORRADO ---
   const vaciarBandeja = () => {
@@ -650,7 +687,12 @@ export default function NotificationScreen() {
 
   // --- RENDERIZADOS ---
   const renderLeftActions = (id: string) => (
-    <TouchableOpacity style={styles.contenedorEliminarSwipe} onPress={() => borrarIndividual(id)}>
+    <TouchableOpacity
+      style={styles.contenedorEliminarSwipe}
+      onPress={() => borrarIndividual(id)}
+      accessibilityRole="button"
+      accessibilityLabel={`Eliminar notificación ${id}`}
+    >
       <Ionicons name="trash" size={28} color="white" />
       <Text style={{ color: 'white', fontSize: 12, fontWeight: 'bold' }}>Borrar</Text>
     </TouchableOpacity>
@@ -667,13 +709,16 @@ export default function NotificationScreen() {
 
     return (
       <Swipeable renderLeftActions={() => renderLeftActions(item.id)} friction={2} rightThreshold={40}>
-        <TouchableOpacity 
+        <TouchableOpacity
           style={[
-            styles.tarjeta, 
+            styles.tarjeta,
             { backgroundColor: colors.cardBackground, borderBottomColor: colors.border },
             !item.leida && [styles.tarjetaNoLeida, { backgroundColor: isDark ? palette.gray900 : palette.infoSoft, borderLeftColor: colors.buttonMain }]
           ]}
           onPress={() => abrirDetalle(item)}
+          accessibilityRole="button"
+          accessibilityLabel={`${item.titulo}. De ${item.remitente}. ${item.mensaje}. ${item.leida ? 'Leída' : 'No leída'}`}
+          accessibilityState={{ selected: !item.leida }}
         >
           <View style={styles.encabezadoTarjeta}>
             <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
@@ -710,17 +755,21 @@ export default function NotificationScreen() {
         <View style={styles.contenedorEncabezado}>
           <Text style={[styles.encabezadoPrincipal, { color: colors.textPrimary }]}>Bandeja de Entrada</Text>
           <View style={styles.iconosEncabezado}>
-            <TouchableOpacity 
+            <TouchableOpacity
               onPress={marcarTodoVisto}
               onLongPress={() => mostrarTooltip("Marcar todo como leído")}
               style={styles.botonIconoHeader}
+              accessibilityRole="button"
+              accessibilityLabel="Marcar todas las notificaciones como leídas"
             >
               <Ionicons name="eye-outline" size={28} color={colors.buttonMain} />
             </TouchableOpacity>
-            <TouchableOpacity 
+            <TouchableOpacity
               onPress={vaciarBandeja}
               onLongPress={() => mostrarTooltip("Limpiar mensajes leídos")}
               style={styles.botonIconoHeader}
+              accessibilityRole="button"
+              accessibilityLabel="Limpiar notificaciones leídas"
             >
               <Image source={require('../../assets/borrarnotificaciones.png')} resizeMode="contain" style={[styles.imagenBorrar, { tintColor: colors.buttonMain }]} /> 
             </TouchableOpacity>
@@ -740,13 +789,44 @@ export default function NotificationScreen() {
           keyExtractor={(item, index) => item.id ? item.id.toString() : index.toString()}
           renderItem={renderNotificacion}
           showsVerticalScrollIndicator={false}
-          refreshControl={<RefreshControl refreshing={notifsQuery.isFetching} onRefresh={onRefresh} colors={[colors.buttonMain]} />}
-          ListEmptyComponent={<Text style={{textAlign: 'center', marginTop: 50, color: colors.textSecondary}}>No hay notificaciones aún.</Text>}
+          onEndReached={cargarMasNotificaciones}
+          onEndReachedThreshold={0.4}
+          refreshControl={
+            <RefreshControl
+              refreshing={notifsQuery.isRefetching && !notifsQuery.isFetchingNextPage}
+              onRefresh={onRefresh}
+              colors={[colors.buttonMain]}
+              tintColor={colors.buttonMain}
+            />
+          }
+          ListFooterComponent={
+            notifsQuery.isFetchingNextPage ? (
+              <ActivityIndicator style={{ marginVertical: 16 }} color={colors.buttonMain} />
+            ) : null
+          }
+          ListEmptyComponent={
+            notifsQuery.isLoading ? (
+              <DataStateView variant="loading" title="Cargando notificaciones" message="Revisando tu bandeja de entrada." />
+            ) : notifsQuery.isError ? (
+              <DataStateView
+                variant="error"
+                title="No se pudieron cargar las notificaciones"
+                message="Revisa tu conexión e inténtalo de nuevo."
+                onRetry={() => { void notifsQuery.refetch(); }}
+              />
+            ) : (
+              <DataStateView variant="empty" title="Sin notificaciones" message="No hay notificaciones aún." />
+            )
+          }
         />
 
-        {/* BOTÓN FLOTANTE NUEVO REPORTE */}
-        <TouchableOpacity style={[styles.botonFlotanteCircular, { backgroundColor: colors.buttonMain }]} onPress={() => setModalFormularioVisible(true)}>
-          <Ionicons name="add" size={28} color="white" /> 
+        <TouchableOpacity
+          style={[styles.botonFlotanteCircular, { backgroundColor: colors.buttonMain }]}
+          onPress={() => setModalFormularioVisible(true)}
+          accessibilityRole="button"
+          accessibilityLabel="Crear nuevo reporte"
+        >
+          <Ionicons name="add" size={28} color="white" />
         </TouchableOpacity>
 
         {/* ================= MODAL 1: DETALLE ================= */}
@@ -934,7 +1014,10 @@ export default function NotificationScreen() {
                         { backgroundColor: colors.backgroundSecondary, borderColor: colors.border },
                         destinatarioSeleccionado === contacto.id_usuario && [styles.chipSeleccionado, { backgroundColor: colors.buttonMain, borderColor: colors.buttonMain }]
                       ]}
-                      onPress={() => setDestinatarioSeleccionado(contacto.id_usuario)}
+                      onPress={() => setReporteValue('destinatario', contacto.id_usuario, { shouldValidate: true })}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Enviar reporte a ${contacto.nombre}`}
+                      accessibilityState={{ selected: destinatarioSeleccionado === contacto.id_usuario }}
                     >
                       <Text style={[
                         styles.textoChip, 
@@ -949,31 +1032,66 @@ export default function NotificationScreen() {
               </View>
               
               <Text style={[styles.labelInput, { color: colors.textPrimary }]}>Asunto</Text>
-              <TextInput 
-                style={[styles.inputTexto, { backgroundColor: colors.backgroundSecondary, borderColor: colors.border, color: colors.textPrimary }]} 
-                placeholder="Ej. Problema con el internet" 
-                placeholderTextColor={colors.textSecondary}
-                value={nuevoTitulo} 
-                onChangeText={setNuevoTitulo} 
+              <Controller
+                control={reporteControl}
+                name="titulo"
+                render={({ field: { value, onChange } }) => (
+                  <TextInput 
+                    style={[styles.inputTexto, { backgroundColor: colors.backgroundSecondary, borderColor: reporteErrors.titulo ? colors.error : colors.border, color: colors.textPrimary }]} 
+                    placeholder="Ej. Problema con el internet" 
+                    placeholderTextColor={colors.textSecondary}
+                    value={value} 
+                    onChangeText={onChange}
+                    maxLength={100}
+                    accessibilityLabel="Asunto del reporte"
+                  />
+                )}
               />
+              {reporteErrors.titulo?.message ? (
+                <Text style={{ color: colors.error, fontSize: 12 }} accessibilityLiveRegion="polite">{reporteErrors.titulo.message}</Text>
+              ) : null}
               
               <Text style={[styles.labelInput, { color: colors.textPrimary }]}>Mensaje</Text>
-              <TextInput 
-                style={[styles.inputTexto, styles.inputMultilinea, { backgroundColor: colors.backgroundSecondary, borderColor: colors.border, color: colors.textPrimary }]} 
-                placeholder="Describe los detalles aquí..." 
-                placeholderTextColor={colors.textSecondary}
-                multiline={true} 
-                numberOfLines={4} 
-                textAlignVertical="top" 
-                value={nuevoMensaje} 
-                onChangeText={setNuevoMensaje} 
+              <Controller
+                control={reporteControl}
+                name="mensaje"
+                render={({ field: { value, onChange } }) => (
+                  <TextInput 
+                    style={[styles.inputTexto, styles.inputMultilinea, { backgroundColor: colors.backgroundSecondary, borderColor: reporteErrors.mensaje ? colors.error : colors.border, color: colors.textPrimary }]} 
+                    placeholder="Describe los detalles aquí..." 
+                    placeholderTextColor={colors.textSecondary}
+                    multiline={true} 
+                    numberOfLines={4} 
+                    textAlignVertical="top" 
+                    value={value} 
+                    onChangeText={onChange}
+                    maxLength={500}
+                    accessibilityLabel="Mensaje del reporte"
+                  />
+                )}
               />
+              {reporteErrors.mensaje?.message ? (
+                <Text style={{ color: colors.error, fontSize: 12 }} accessibilityLiveRegion="polite">{reporteErrors.mensaje.message}</Text>
+              ) : null}
               
               <View style={styles.contenedorBotonesForm}>
-                <TouchableOpacity style={[styles.botonCancelar, { backgroundColor: isDark ? palette.gray700 : palette.gray100 }]} onPress={() => { setModalFormularioVisible(false); setDestinatarioSeleccionado(null); }}>
+                <TouchableOpacity
+                  style={[styles.botonCancelar, { backgroundColor: isDark ? palette.gray700 : palette.gray100 }]}
+                  onPress={() => {
+                    setModalFormularioVisible(false);
+                    resetReporteForm();
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel="Cancelar reporte"
+                >
                   <Text style={[styles.textoBotonCancelar, { color: colors.textSecondary }]}>Cancelar</Text>
                 </TouchableOpacity>
-                <TouchableOpacity style={[styles.botonEnviar, { backgroundColor: colors.buttonMain }]} onPress={enviarReporte}>
+                <TouchableOpacity
+                  style={[styles.botonEnviar, { backgroundColor: colors.buttonMain }]}
+                  onPress={enviarReporte}
+                  accessibilityRole="button"
+                  accessibilityLabel="Enviar reporte"
+                >
                   <Text style={styles.textoBotonEnviar}>Enviar</Text>
                 </TouchableOpacity>
               </View>
@@ -990,9 +1108,10 @@ export default function NotificationScreen() {
                 onPress={() => {
                   setModalCalificarEstudianteVisible(false);
                   setEstudianteACalificar(null);
-                  setRatingEstudiante(0);
-                  setComentarioEstudiante("");
+                  resetRatingForm({ calificacion: 0, comentario: '' });
                 }}
+                accessibilityRole="button"
+                accessibilityLabel="Cerrar calificación"
               >
                 <Text style={[styles.ratingSkipBtnText, { color: colors.buttonMain }]}>Cerrar</Text>
               </TouchableOpacity>
@@ -1003,31 +1122,55 @@ export default function NotificationScreen() {
 
               <View style={styles.starsRow}>
                 {[1, 2, 3, 4, 5].map((star) => (
-                  <TouchableOpacity key={star} onPress={() => setRatingEstudiante(star)}>
+                  <TouchableOpacity
+                    key={star}
+                    onPress={() => setRatingValue('calificacion', star, { shouldValidate: true })}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${star} ${star === 1 ? 'estrella' : 'estrellas'}`}
+                    accessibilityState={{ selected: star <= ratingEstudiante }}
+                  >
                     <Ionicons
                       name={star <= ratingEstudiante ? "star" : "star-outline"}
                       size={40}
                       color={star <= ratingEstudiante ? palette.warningStrong : palette.gray300}
+                      accessible={false}
                     />
                   </TouchableOpacity>
                 ))}
               </View>
+              {ratingErrors.calificacion?.message ? (
+                <Text style={{ color: colors.error, fontSize: 12 }} accessibilityLiveRegion="polite">{ratingErrors.calificacion.message}</Text>
+              ) : null}
 
-              <TextInput
-                style={[styles.ratingInput, { backgroundColor: colors.backgroundSecondary, borderColor: colors.border, color: colors.textPrimary }]}
-                placeholder="Comentario sobre el estudiante (opcional)"
-                placeholderTextColor={colors.textSecondary}
-                value={comentarioEstudiante}
-                onChangeText={setComentarioEstudiante}
-                multiline
-                numberOfLines={4}
-                textAlignVertical="top"
+              <Controller
+                control={ratingControl}
+                name="comentario"
+                render={({ field: { value, onChange } }) => (
+                  <TextInput
+                    style={[styles.ratingInput, { backgroundColor: colors.backgroundSecondary, borderColor: ratingErrors.comentario ? colors.error : colors.border, color: colors.textPrimary }]}
+                    placeholder="Comentario sobre el estudiante (opcional)"
+                    placeholderTextColor={colors.textSecondary}
+                    value={value}
+                    onChangeText={onChange}
+                    multiline
+                    numberOfLines={4}
+                    maxLength={500}
+                    textAlignVertical="top"
+                    accessibilityLabel="Comentario sobre el estudiante"
+                  />
+                )}
               />
+              {ratingErrors.comentario?.message ? (
+                <Text style={{ color: colors.error, fontSize: 12 }} accessibilityLiveRegion="polite">{ratingErrors.comentario.message}</Text>
+              ) : null}
 
               <TouchableOpacity
                 style={[styles.ratingSubmitBtn, { backgroundColor: colors.buttonMain }, enviandoCalificacion && { opacity: 0.7 }]}
                 onPress={handleCalificarEstudiante}
                 disabled={enviandoCalificacion}
+                accessibilityRole="button"
+                accessibilityLabel="Enviar calificación del estudiante"
+                accessibilityState={{ disabled: enviandoCalificacion, busy: enviandoCalificacion }}
               >
                 {enviandoCalificacion ? (
                   <ActivityIndicator color={palette.white} />

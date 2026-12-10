@@ -8,6 +8,10 @@ import { useTheme } from "../context/ThemeContext"
 import { API_BASE_URL as API_URL } from "../config"
 import Constants from 'expo-constants'
 import { useQueryClient } from "@tanstack/react-query"
+import { useForm, useWatch } from "react-hook-form"
+import type { FieldErrors } from "react-hook-form"
+import { zodResolver } from "@hookform/resolvers/zod"
+import { agendarCitaSchema, type AgendarCitaFormValues } from "../forms/schemas/agendarCita"
 
 // ─ Utilidades de formato ─
 const formatFechaLarga = (f: string) =>
@@ -37,8 +41,17 @@ const AgendarCita = ({ navigation, route }: any): React.ReactElement => {
     const { colors, isDark } = useTheme()
     const queryClient = useQueryClient()
     const { inmueble, token } = route.params || {}
-    const [fechaSeleccionada, setFechaSeleccionada] = useState<string | null>(null)
-    const [horaSeleccionada, setHoraSeleccionada] = useState<string | null>(null)
+    const {
+        control,
+        handleSubmit,
+        setValue,
+    } = useForm<AgendarCitaFormValues>({
+        resolver: zodResolver(agendarCitaSchema),
+        mode: 'onSubmit',
+        defaultValues: { fecha: '', hora: '' },
+    });
+    const fechaSeleccionada = useWatch({ control, name: 'fecha' }) || null
+    const horaSeleccionada = useWatch({ control, name: 'hora' }) || null
     const [disponibilidad, setDisponibilidad] = useState<Record<string, string[]>>({})
     const [loading, setLoading] = useState(false)
     const [enviando, setEnviando] = useState(false)
@@ -122,8 +135,7 @@ const AgendarCita = ({ navigation, route }: any): React.ReactElement => {
         );
     };
 
-    const handleConfirmarCita = async () => {
-        if (!fechaSeleccionada || !horaSeleccionada) return;
+    const onSubmit = async (values: AgendarCitaFormValues) => {
         if (tieneCitaPendiente) {
             setModalVisible(false);
             Alert.alert(
@@ -135,7 +147,7 @@ const AgendarCita = ({ navigation, route }: any): React.ReactElement => {
         
         setEnviando(true);
         try {
-            const fechaHora = `${fechaSeleccionada}T${horaSeleccionada}:00`;
+            const fechaHora = `${values.fecha}T${values.hora}:00`;
             const resp = await fetch(`${API_URL}/citas/solicitar`, {
                 method: 'POST',
                 headers: {
@@ -167,6 +179,17 @@ const AgendarCita = ({ navigation, route }: any): React.ReactElement => {
         }
     }
 
+    const onInvalid = (formErrors: FieldErrors<AgendarCitaFormValues>) => {
+        if (formErrors.fecha) {
+            Alert.alert("Selecciona un día", "Elige uno de los días disponibles para la visita.");
+        } else if (formErrors.hora) {
+            Alert.alert("Selecciona una hora", "Elige uno de los horarios disponibles para la visita.");
+        }
+        setModalVisible(false);
+    };
+
+    const handleConfirmarCita = handleSubmit(onSubmit, onInvalid);
+
     const fechasDisponibles = React.useMemo(() => {
         const dates = [];
         const today = new Date();
@@ -191,8 +214,8 @@ const AgendarCita = ({ navigation, route }: any): React.ReactElement => {
     }, [disponibilidad]);
 
     const onDayPress = (dateString: string) => {
-        setFechaSeleccionada(dateString)
-        setHoraSeleccionada(null)
+        setValue('fecha', dateString, { shouldValidate: true })
+        setValue('hora', '', { shouldValidate: false })
     }
 
     const horasDelDia = fechaSeleccionada ? fechasDisponibles.find(f => f.dateString === fechaSeleccionada)?.horas || [] : []
@@ -295,6 +318,9 @@ const AgendarCita = ({ navigation, route }: any): React.ReactElement => {
                                                     activo && [styles.diaCardActivo, { borderColor: colors.buttonMain }]
                                                 ]}
                                                 onPress={() => onDayPress(item.dateString)}
+                                                accessibilityRole="button"
+                                                accessibilityLabel={`${item.diaNombre} ${item.diaMes} de ${item.mesAbrev}`}
+                                                accessibilityState={{ selected: activo }}
                                             >
                                                 <Text style={[styles.diaMesTexto, { color: activo ? colors.buttonMain : colors.textPrimary }]}>{item.diaMes}</Text>
                                                 <Text style={[styles.diaNombreTexto, { color: colors.textSecondary }]}>{item.diaNombre.substring(0,3)}</Text>
@@ -321,7 +347,10 @@ const AgendarCita = ({ navigation, route }: any): React.ReactElement => {
                                                   { backgroundColor: colors.cardBackground, borderColor: colors.border },
                                                   activo && [styles.horaChipActivo, { backgroundColor: colors.buttonMain, borderColor: colors.buttonMain }]
                                                 ]}
-                                                onPress={() => setHoraSeleccionada(hora)}
+                                                onPress={() => setValue('hora', hora, { shouldValidate: true })}
+                                                accessibilityRole="button"
+                                                accessibilityLabel={`Horario ${formatHora(hora)}`}
+                                                accessibilityState={{ selected: activo }}
                                             >
                                                 <Text style={[styles.horaTexto, { color: colors.buttonMain }, activo && styles.horaTextoActivo]}>
                                                     {formatHora(hora)}

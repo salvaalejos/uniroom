@@ -6,12 +6,13 @@ import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons"
 import { useTheme } from "../context/ThemeContext"
 import { useCustomAlert } from "../context/AlertContext"
 import AsyncStorage from "@react-native-async-storage/async-storage"
-import { obtenerRentaActual, cancelarRenta, crearCalificacion } from "../services/api"
 import { socketService } from "../services/websocketService"
 import { API_BASE_URL } from "../config"
 import { getMediaUri } from "../utils/getMediaUri"
 import { GaleriaVideoItem } from "../components/GaleriaVideoItem"
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
+import { useRentaActual } from "../features/rentas/hooks/useRentaActual"
+import { useCancelarRenta } from "../features/rentas/hooks/useCancelarRenta"
+import { useCrearCalificacion } from "../features/calificaciones/hooks/useCrearCalificacion"
 import Animated, {
     useSharedValue,
     useAnimatedStyle,
@@ -26,6 +27,10 @@ import { SectionHeader } from "../components/SectionHeader"
 import { useMotionConfig } from "../hooks/useMotionConfig"
 import { FadeInView } from "../components/motion/FadeInView"
 import { AnimatedPressable } from "../components/motion/AnimatedPressable"
+import { Controller, useForm, useWatch } from "react-hook-form"
+import { zodResolver } from "@hookform/resolvers/zod"
+import { calificacionSchema, type CalificacionFormValues } from "../forms/schemas/calificacion"
+import { DataStateView } from "../components/DataStateView"
 
 const { height: SCREEN_HEIGHT, width: SCREEN_WIDTH } = Dimensions.get("window")
 const ANFITRION = require("../default_images/anfi.jpg")
@@ -61,65 +66,38 @@ const HomeScreen = ({ navigation, route }: { navigation?: any; route?: any }) =>
     
     const userId = route?.params?.userId
     const token = route?.params?.token
-    const queryClient = useQueryClient()
 
     const [imagenActual, setImagenActual] = useState(0)
     const [menuVisible, setMenuVisible] = useState(false)
     const [modalCancelarVisible, setModalCancelarVisible] = useState(false)
     const [galeriaVisible, setGaleriaVisible] = useState(false)
     const [mediaActual, setMediaActual] = useState(0)
-    const [cancelando, setCancelando] = useState(false)
     const [modalCalificacionVisible, setModalCalificacionVisible] = useState(false)
     const [modalOmitirVisible, setModalOmitirVisible] = useState(false)
-    const [rating, setRating] = useState(0)
-    const [comentario, setComentario] = useState("")
-    const [enviando, setEnviando] = useState(false)
+    const [inmuebleCalificacionId, setInmuebleCalificacionId] = useState<number | null>(null)
 
-    const { data: rentaActual, isLoading: cargando } = useQuery({
-        queryKey: ['rentaActual', userId],
-        queryFn: async () => {
-            let currentUserId = userId
-            if (!currentUserId) {
-                currentUserId = await AsyncStorage.getItem('userId')
-            }
-            if (!currentUserId) return null
-            const data = await obtenerRentaActual(currentUserId)
-            return data.rentaActual
-        },
-        enabled: !!userId,
+    const {
+        control,
+        handleSubmit,
+        reset,
+        setValue,
+        formState: { errors },
+    } = useForm<CalificacionFormValues>({
+        resolver: zodResolver(calificacionSchema),
+        defaultValues: { calificacion: 0, comentario: '' },
     })
+    const rating = useWatch({ control, name: 'calificacion' })
+    const comentario = useWatch({ control, name: 'comentario' })
+
+    const rentaQuery = useRentaActual(userId)
+    const rentaActual = rentaQuery.data
+    const cargando = rentaQuery.isLoading
+    const mutationCancelar = useCancelarRenta(userId)
+    const mutationCalificar = useCrearCalificacion()
+    const cancelando = mutationCancelar.isPending
+    const enviando = mutationCalificar.isPending
 
     const media = rentaActual?.media || []
-
-    const mutationCancelar = useMutation({
-        mutationFn: () => cancelarRenta(userId),
-        onMutate: () => setCancelando(true),
-        onSuccess: () => {
-            setModalCancelarVisible(false)
-            setRating(0)
-            setComentario("")
-            setModalCalificacionVisible(true)
-        },
-        onError: (error: any) => {
-            showAlert({ title: "Error", message: error.message, type: "error" })
-        },
-        onSettled: () => setCancelando(false),
-    })
-
-    const mutationCalificar = useMutation({
-        mutationFn: (data: any) => crearCalificacion(data),
-        onMutate: () => setEnviando(true),
-        onSuccess: () => {
-            setModalCalificacionVisible(false)
-            setModalOmitirVisible(false)
-            queryClient.invalidateQueries({ queryKey: ['rentaActual', userId] })
-        },
-        onError: (error: any) => {
-            console.error("Error enviando calificación:", error)
-            queryClient.invalidateQueries({ queryKey: ['rentaActual', userId] })
-        },
-        onSettled: () => setEnviando(false),
-    })
 
     const galeriaScrollRef = useRef<ScrollView>(null)
 
@@ -138,8 +116,8 @@ const HomeScreen = ({ navigation, route }: { navigation?: any; route?: any }) =>
     }, [mediaActual])
 
     const refreshRenta = useCallback(() => {
-        if (userId) queryClient.invalidateQueries({ queryKey: ['rentaActual', userId] })
-    }, [userId, queryClient])
+        void rentaQuery.refetch()
+    }, [rentaQuery.refetch])
 
     useEffect(() => {
         const unsubscribe = navigation.addListener('focus', refreshRenta)
@@ -154,28 +132,145 @@ const HomeScreen = ({ navigation, route }: { navigation?: any; route?: any }) =>
     }, [userId, navigation, refreshRenta])
 
     const handleCancelarRenta = () => {
-        mutationCancelar.mutate()
-    }
-
-    const handleEnviarCalificacion = () => {
-        if (rating === 0) {
-            setEnviando(false)
-            setModalCalificacionVisible(false)
-            setModalOmitirVisible(false)
-            queryClient.invalidateQueries({ queryKey: ['rentaActual', userId] })
-            return
+        if (rentaActual) {
+            setInmuebleCalificacionId(rentaActual.id_inmueble)
         }
-        mutationCalificar.mutate({
-            id_inmueble: rentaActual.id_inmueble,
-            calificacion: rating,
-            comentario: comentario || undefined,
+        mutationCancelar.mutate(undefined, {
+            onSuccess: () => {
+                setModalCancelarVisible(false)
+                reset({ calificacion: 0, comentario: '' })
+                setModalCalificacionVisible(true)
+            },
+            onError: (error: any) => {
+                showAlert({ title: "Error", message: error.message, type: "error" })
+            },
         })
     }
 
+    const onSubmitCalificacion = (values: CalificacionFormValues) => {
+        if (values.calificacion === 0 || !inmuebleCalificacionId) {
+            setModalCalificacionVisible(false)
+            setModalOmitirVisible(false)
+            return
+        }
+        mutationCalificar.mutate({
+            id_inmueble: inmuebleCalificacionId,
+            calificacion: values.calificacion,
+            comentario: values.comentario.trim() || undefined,
+        }, {
+            onSuccess: () => {
+                setModalCalificacionVisible(false)
+                setModalOmitirVisible(false)
+                reset({ calificacion: 0, comentario: '' })
+            },
+            onError: (error: any) => {
+                showAlert({ title: "Error", message: error.message, type: "error" })
+            },
+        })
+    }
+
+    const handleEnviarCalificacion = handleSubmit(onSubmitCalificacion)
+
+    const ratingModals = (
+        <>
+            <Modal visible={modalCalificacionVisible} transparent animationType="fade">
+                <View style={styles.ratingOverlay}>
+                    <View style={[styles.ratingCard, { backgroundColor: colors.cardBackground }]}>
+                        <TouchableOpacity
+                            style={styles.ratingSkipBtn}
+                            onPress={() => setModalOmitirVisible(true)}
+                            accessibilityRole="button"
+                            accessibilityLabel="Omitir calificación"
+                        >
+                            <Text style={[styles.ratingSkipBtnText, { color: colors.buttonMain }]}>Omitir</Text>
+                        </TouchableOpacity>
+
+                        <Text style={[styles.ratingTitle, { color: colors.textPrimary }]}>¿Cómo calificas tu experiencia?</Text>
+
+                        <RatingStars
+                            rating={rating}
+                            onChange={(value) => setValue('calificacion', value, { shouldValidate: true })}
+                            readonly={false}
+                            size={40}
+                        />
+
+                        <Controller
+                            control={control}
+                            name="comentario"
+                            render={({ field: { value, onChange } }) => (
+                                <TextInput
+                                    style={[styles.ratingInput, { backgroundColor: colors.backgroundSecondary, color: colors.textPrimary, borderColor: errors.comentario ? colors.error : colors.border }]}
+                                    placeholder="Cuéntanos tu experiencia (opcional)"
+                                    placeholderTextColor={colors.textSecondary}
+                                    value={value}
+                                    onChangeText={onChange}
+                                    multiline
+                                    numberOfLines={4}
+                                    maxLength={500}
+                                    textAlignVertical="top"
+                                    accessibilityLabel="Comentario de la calificación"
+                                />
+                            )}
+                        />
+                        {errors.comentario?.message ? (
+                            <Text style={{ color: colors.error, fontSize: 12, alignSelf: 'flex-start' }} accessibilityLiveRegion="polite">
+                                {errors.comentario.message}
+                            </Text>
+                        ) : null}
+
+                        <TouchableOpacity
+                            style={[styles.ratingSubmitBtn, { backgroundColor: colors.buttonMain }, enviando && { opacity: 0.7 }]}
+                            onPress={handleEnviarCalificacion}
+                            disabled={enviando}
+                            accessibilityRole="button"
+                            accessibilityLabel="Enviar calificación"
+                            accessibilityState={{ disabled: enviando, busy: enviando }}
+                        >
+                            {enviando ? (
+                                <ActivityIndicator color={palette.white} />
+                            ) : (
+                                <Text style={styles.ratingSubmitBtnText}>Enviar calificación</Text>
+                            )}
+                        </TouchableOpacity>
+                    </View>
+                </View>
+            </Modal>
+
+            <ConfirmModal
+                visible={modalOmitirVisible}
+                title="¿Seguro que deseas omitir?"
+                description="Tu opinión puede ayudar a más usuarios"
+                icon="comment-text-outline"
+                iconColor={colors.buttonMain}
+                iconBackgroundColor="transparent"
+                primaryButtonText="Continuar sin reseña"
+                onPrimaryPress={() => {
+                    setModalCalificacionVisible(false)
+                    setModalOmitirVisible(false)
+                }}
+                secondaryButtonText="Volver"
+                onSecondaryPress={() => setModalOmitirVisible(false)}
+            />
+        </>
+    )
+
     if (cargando) {
         return (
-            <View style={[styles.container, { paddingTop: insets.top, justifyContent: "center", alignItems: "center", backgroundColor: colors.background }]}>
-                <ActivityIndicator size="large" color={colors.buttonMain || palette.brandOrange} />
+            <View style={[styles.container, { paddingTop: insets.top, backgroundColor: colors.background }]}>
+                <DataStateView variant="loading" title="Cargando tu renta" message="Consultando el estado de tu contrato." />
+            </View>
+        )
+    }
+
+    if (rentaQuery.isError && !rentaActual) {
+        return (
+            <View style={[styles.container, { paddingTop: insets.top, backgroundColor: colors.background }]}>
+                <DataStateView
+                    variant="error"
+                    title="No se pudo cargar tu renta"
+                    message="Revisa tu conexión e inténtalo de nuevo."
+                    onRetry={() => { void rentaQuery.refetch(); }}
+                />
             </View>
         )
     }
@@ -197,6 +292,7 @@ const HomeScreen = ({ navigation, route }: { navigation?: any; route?: any }) =>
                         <Text style={styles.btnExplorarTexto}>Explorar inmuebles</Text>
                     </AnimatedPressable>
                 </FadeInView>
+                {ratingModals}
             </View>
         )
     }
@@ -435,67 +531,7 @@ const HomeScreen = ({ navigation, route }: { navigation?: any; route?: any }) =>
             />
 
             {/* Modal calificación */}
-            <Modal visible={modalCalificacionVisible} transparent animationType="fade">
-                <View style={styles.ratingOverlay}>
-                    <View style={[styles.ratingCard, { backgroundColor: colors.cardBackground }]}>
-                        <TouchableOpacity
-                            style={styles.ratingSkipBtn}
-                            onPress={() => setModalOmitirVisible(true)}
-                        >
-                            <Text style={[styles.ratingSkipBtnText, { color: colors.buttonMain }]}>Omitir</Text>
-                        </TouchableOpacity>
-
-                        <Text style={[styles.ratingTitle, { color: colors.textPrimary }]}>¿Cómo calificas tu experiencia?</Text>
-
-                        <RatingStars 
-                            rating={rating} 
-                            onChange={setRating} 
-                            readonly={false} 
-                            size={40} 
-                        />
-
-                        <TextInput
-                            style={[styles.ratingInput, { backgroundColor: colors.backgroundSecondary, color: colors.textPrimary, borderColor: colors.border }]}
-                            placeholder="Cuéntanos tu experiencia (opcional)"
-                            placeholderTextColor={colors.textSecondary}
-                            value={comentario}
-                            onChangeText={setComentario}
-                            multiline
-                            numberOfLines={4}
-                            textAlignVertical="top"
-                        />
-
-                        <TouchableOpacity
-                            style={[styles.ratingSubmitBtn, { backgroundColor: colors.buttonMain }, enviando && { opacity: 0.7 }]}
-                            onPress={handleEnviarCalificacion}
-                            disabled={enviando}
-                        >
-                            {enviando ? (
-                                <ActivityIndicator color={palette.white} />
-                            ) : (
-                                <Text style={styles.ratingSubmitBtnText}>Enviar calificación</Text>
-                            )}
-                        </TouchableOpacity>
-                    </View>
-                </View>
-            </Modal>
-
-            <ConfirmModal
-                visible={modalOmitirVisible}
-                title="¿Seguro que deseas omitir?"
-                description="Tu opinión puede ayudar a más usuarios"
-                icon="comment-text-outline"
-                iconColor={colors.buttonMain}
-                iconBackgroundColor="transparent"
-                primaryButtonText="Continuar sin reseña"
-                onPrimaryPress={() => {
-                    setModalCalificacionVisible(false)
-                    setModalOmitirVisible(false)
-                    queryClient.invalidateQueries({ queryKey: ['rentaActual', userId] })
-                }}
-                secondaryButtonText="Volver"
-                onSecondaryPress={() => setModalOmitirVisible(false)}
-            />
+            {ratingModals}
         </View>
     )
 }

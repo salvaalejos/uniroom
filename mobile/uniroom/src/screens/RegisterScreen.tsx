@@ -1,5 +1,5 @@
 import { palette } from '../theme/palette';
-import React, { useState, useMemo } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import * as ImagePicker from 'expo-image-picker';
 import {
     StyleSheet,
@@ -19,34 +19,14 @@ import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
 import { API_BASE_URL } from '../config';
 import { useMutation } from '@tanstack/react-query';
-import {
-    validarEmailCliente,
-    validarNombreCompletoCliente,
-    validarTelefonoCliente,
-    validarPasswordCliente,
-    evaluarPassword,
-} from '../utils/validation';
-
-type RegisterErrors = {
-    fullName?: string;
-    email?: string;
-    phone?: string;
-    password?: string;
-    confirmPassword?: string;
-    role?: string;
-    gender?: string;
-};
+import { Controller, useForm, useWatch } from 'react-hook-form';
+import type { FieldErrors } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { registerSchema, type RegisterFormValues } from '../forms/schemas/register';
+import { evaluarPassword } from '../utils/validation';
 
 export default function RegisterScreen({ navigation, route }: any) {
     const userToEdit = route.params?.userToEdit;
-    const [fullName, setFullName] = useState(userToEdit?.fullName || '');
-    const [email, setEmail] = useState(userToEdit?.email || '');
-    const [phone, setPhone] = useState(userToEdit?.phone || '');
-    const [password, setPassword] = useState('');
-    const [confirmPassword, setConfirmPassword] = useState('');
-
-    const [role, setRole] = useState<string | null>(userToEdit?.role || null);
-    const [gender, setGenger] = useState<string | null>(userToEdit?.gender || null);
     const [showPassword, setShowPassword] = useState(false);
     const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
@@ -54,18 +34,41 @@ export default function RegisterScreen({ navigation, route }: any) {
     const [focusedField, setFocusedField] = useState<string | null>(null);
 
     const [errorMessage, setErrorMessage] = useState('');
-    const [fieldErrors, setFieldErrors] = useState<RegisterErrors>({});
+
+    const fullNameInputRef = useRef<TextInput>(null);
+    const emailInputRef = useRef<TextInput>(null);
+    const phoneInputRef = useRef<TextInput>(null);
+    const passwordInputRef = useRef<TextInput>(null);
+    const confirmPasswordInputRef = useRef<TextInput>(null);
 
     const { colors, isDark } = useTheme();
 
-    const passwordChecks = useMemo(() => evaluarPassword(password), [password]);
+    const {
+        control,
+        handleSubmit,
+        setError,
+        clearErrors,
+        setValue,
+        getValues,
+        formState: { errors },
+    } = useForm<RegisterFormValues>({
+        resolver: zodResolver(registerSchema),
+        mode: 'onBlur',
+        defaultValues: {
+            fullName: userToEdit?.fullName || '',
+            email: userToEdit?.email || '',
+            phone: userToEdit?.phone || '',
+            password: '',
+            confirmPassword: '',
+            role: userToEdit?.role || '',
+            gender: userToEdit?.gender || '',
+        },
+    });
 
-    const clearFieldError = (field: keyof RegisterErrors) => {
-        if (fieldErrors[field]) {
-            setFieldErrors(prev => ({ ...prev, [field]: undefined }));
-        }
-        if (errorMessage) setErrorMessage('');
-    };
+    const password = useWatch({ control, name: 'password' });
+    const role = useWatch({ control, name: 'role' });
+    const gender = useWatch({ control, name: 'gender' });
+    const passwordChecks = useMemo(() => evaluarPassword(password), [password]);
 
     const selectPic = async () => {
         Alert.alert(
@@ -138,109 +141,93 @@ export default function RegisterScreen({ navigation, route }: any) {
             return data;
         },
         onSuccess: (data) => {
+            const values = getValues();
             if (data.pendingVerification === false) {
                 Alert.alert("¡Éxito!", "Tu cuenta ha sido creada. Ahora puedes iniciar sesión.");
                 navigation.navigate('Login');
             } else {
                 navigation.navigate('VerificarEmail', {
-                    email: email.trim().toLowerCase(),
-                    password: password,
+                    email: values.email.trim().toLowerCase(),
+                    password: values.password,
                     fromLogin: false
                 });
             }
         },
         onError: (error: any) => {
             const msg = error?.message ?? 'Ocurrió un error de conexión';
-            const field = error?.field as keyof RegisterErrors | undefined;
-            if (field) {
-                setFieldErrors(prev => ({ ...prev, [field]: msg }));
+            const field = error?.field as keyof RegisterFormValues | undefined;
+            if (field && field in getValues()) {
+                setError(field, { type: 'server', message: msg });
             }
             setErrorMessage(msg);
         }
     });
 
-    const validateAll = (): boolean => {
-        const errors: RegisterErrors = {};
-
-        const nameErr = validarNombreCompletoCliente(fullName);
-        if (nameErr) errors.fullName = nameErr;
-
-        const emailErr = validarEmailCliente(email);
-        if (emailErr) errors.email = emailErr;
-
-        const phoneErr = validarTelefonoCliente(phone);
-        if (phoneErr) errors.phone = phoneErr;
-
-        const passErr = validarPasswordCliente(password, { email, fullName });
-        if (passErr) errors.password = passErr;
-
-        if (!confirmPassword) {
-            errors.confirmPassword = 'Confirma tu contraseña';
-        } else if (password !== confirmPassword) {
-            errors.confirmPassword = 'Las contraseñas no coinciden';
-        }
-
-        if (!role) {
-            errors.role = 'Selecciona cómo usarás la aplicación (Estudiante o Arrendador)';
-        }
-
-        if (!gender) {
-            errors.gender = 'Selecciona el género con el que te identificas';
-        }
-
-        setFieldErrors(errors);
-
-        if (Object.keys(errors).length > 0) {
-            setErrorMessage('Por favor corrige los campos marcados en rojo para continuar.');
-            return false;
-        }
-        return true;
-    };
-
-    const handleRegister = async () => {
+    const onSubmit = (values: RegisterFormValues) => {
         setErrorMessage('');
 
-        if (!validateAll()) {
-            return;
-        }
-
-        const fullNameParts = fullName.trim().split(/\s+/).filter(Boolean);
+        const cleanFullName = values.fullName.trim().replace(/\s+/g, ' ');
+        const fullNameParts = cleanFullName.split(/\s+/).filter(Boolean);
         const [nombre, ...apellidosParts] = fullNameParts;
         const apellidos = apellidosParts.join(' ');
-        const backendRole = role === 'student' ? 'ESTUDIANTE' : 'ARRENDADOR';
-        
+        const backendRole = values.role === 'student' ? 'ESTUDIANTE' : 'ARRENDADOR';
+
         let backendGender = 'OTRO';
-        if (gender === 'man') backendGender = 'MASCULINO';
-        else if (gender === 'woman') backendGender = 'FEMENINO';
+        if (values.gender === 'man') backendGender = 'MASCULINO';
+        else if (values.gender === 'woman') backendGender = 'FEMENINO';
 
         const formData = new FormData();
-        formData.append('email', email.trim().toLowerCase());
-        formData.append('password', password);
+        formData.append('email', values.email.trim().toLowerCase());
+        formData.append('password', values.password);
         formData.append('nombre', nombre);
         formData.append('apellidos', apellidos);
         formData.append('rol', backendRole);
-        formData.append('numero_contacto', phone.trim());
+        formData.append('numero_contacto', values.phone.trim());
         formData.append('genero', backendGender);
 
         if (picture && picture.includes(':/')) {
             if (Platform.OS === 'web') {
-                const response = await fetch(picture);
-                const blob = await response.blob();
-                const fileType = blob.type.split('/')[1] || 'jpg';
-                formData.append('foto', blob, `profile_${Date.now()}.${fileType}`); 
-            } else {
-                const uriParts = picture.split('.');
-                const fileType = uriParts[uriParts.length - 1] || 'jpg';
-                formData.append('foto', {
-                    uri: Platform.OS === 'android' ? picture : picture.replace('file://', ''),
-                    name: `profile_${Date.now()}.${fileType}`,
-                    type: `image/${fileType === 'jpg' ? 'jpeg' : fileType}`,
-                } as any);
+                fetch(picture)
+                    .then((response) => response.blob())
+                    .then((blob) => {
+                        const fileType = blob.type.split('/')[1] || 'jpg';
+                        formData.append('foto', blob, `profile_${Date.now()}.${fileType}`);
+                        registerMutation.mutate(formData);
+                    })
+                    .catch(() => {
+                        registerMutation.mutate(formData);
+                    });
+                return;
             }
+
+            const uriParts = picture.split('.');
+            const fileType = uriParts[uriParts.length - 1] || 'jpg';
+            formData.append('foto', {
+                uri: Platform.OS === 'android' ? picture : picture.replace('file://', ''),
+                name: `profile_${Date.now()}.${fileType}`,
+                type: `image/${fileType === 'jpg' ? 'jpeg' : fileType}`,
+            } as any);
         }
 
         registerMutation.mutate(formData);
     };
+
+    const onInvalid = (formErrors: FieldErrors<RegisterFormValues>) => {
+        setErrorMessage('Por favor corrige los campos marcados en rojo para continuar.');
+        if (formErrors.fullName) {
+            fullNameInputRef.current?.focus();
+        } else if (formErrors.email) {
+            emailInputRef.current?.focus();
+        } else if (formErrors.phone) {
+            phoneInputRef.current?.focus();
+        } else if (formErrors.password) {
+            passwordInputRef.current?.focus();
+        } else if (formErrors.confirmPassword) {
+            confirmPasswordInputRef.current?.focus();
+        }
+    };
+
+    const handleRegister = handleSubmit(onSubmit, onInvalid);
 
     const renderFieldError = (err?: string) => {
         if (!err) return null;
@@ -277,7 +264,12 @@ export default function RegisterScreen({ navigation, route }: any) {
                 </View>
 
                 <View style={styles.headerContainer}>
-                    <Pressable onPress={selectPic} style={{justifyContent: "center", alignItems: "center"}}>
+                    <Pressable
+                        onPress={selectPic}
+                        style={{justifyContent: "center", alignItems: "center"}}
+                        accessibilityRole="button"
+                        accessibilityLabel={picture ? "Cambiar foto de perfil" : "Subir foto de perfil"}
+                    >
                         {picture ? (
                             <Image
                                 id='foto_de_perfil'
@@ -307,41 +299,48 @@ export default function RegisterScreen({ navigation, route }: any) {
                             styles.inputContainer,
                             {
                                 backgroundColor: colors.cardBackground,
-                                borderColor: fieldErrors.fullName
+                                borderColor: errors.fullName
                                     ? colors.error
                                     : focusedField === 'name'
                                     ? colors.buttonMain
                                     : colors.border,
-                                borderWidth: fieldErrors.fullName || focusedField === 'name' ? 1.5 : 1
+                                borderWidth: errors.fullName || focusedField === 'name' ? 1.5 : 1
                             }
                         ]}>
-                            <TextInput
-                                style={[styles.inputField, { color: colors.textPrimary }]}
-                                placeholder="Nombre completo (nombre y apellidos)"
-                                placeholderTextColor={colors.textSecondary}
-                                autoCapitalize="words"
-                                maxLength={100}
-                                value={fullName}
-                                onChangeText={(text) => {
-                                    setFullName(text);
-                                    clearFieldError('fullName');
-                                }}
-                                onFocus={() => setFocusedField('name')}
-                                onBlur={() => {
-                                    setFocusedField(null);
-                                    if (fullName.trim()) {
-                                        const err = validarNombreCompletoCliente(fullName);
-                                        if (err) setFieldErrors(prev => ({ ...prev, fullName: err }));
-                                    }
-                                }}
+                            <Controller
+                                control={control}
+                                name="fullName"
+                                render={({ field: { onChange, onBlur, value } }) => (
+                                    <TextInput
+                                        ref={fullNameInputRef}
+                                        style={[styles.inputField, { color: colors.textPrimary }]}
+                                        placeholder="Nombre completo (nombre y apellidos)"
+                                        placeholderTextColor={colors.textSecondary}
+                                        autoCapitalize="words"
+                                        maxLength={100}
+                                        value={value}
+                                        onChangeText={(text) => {
+                                            onChange(text);
+                                            if (errorMessage) setErrorMessage('');
+                                        }}
+                                        onFocus={() => setFocusedField('name')}
+                                        onBlur={() => {
+                                            setFocusedField(null);
+                                            onBlur();
+                                        }}
+                                        editable={!registerMutation.isPending}
+                                        accessibilityLabel="Nombre completo"
+                                        accessibilityState={{ disabled: registerMutation.isPending }}
+                                    />
+                                )}
                             />
-                            {fieldErrors.fullName && (
+                            {errors.fullName && (
                                 <View style={styles.eyeIconContainer}>
-                                    <Ionicons name="alert-circle" size={20} color={colors.error} />
+                                    <Ionicons name="alert-circle" size={20} color={colors.error} accessible={false} />
                                 </View>
                             )}
                         </View>
-                        {renderFieldError(fieldErrors.fullName)}
+                        {renderFieldError(errors.fullName?.message)}
                     </View>
 
                     {/* Correo Electrónico */}
@@ -350,43 +349,50 @@ export default function RegisterScreen({ navigation, route }: any) {
                             styles.inputContainer,
                             {
                                 backgroundColor: colors.cardBackground,
-                                borderColor: fieldErrors.email
+                                borderColor: errors.email
                                     ? colors.error
                                     : focusedField === 'email'
                                     ? colors.buttonMain
                                     : colors.border,
-                                borderWidth: fieldErrors.email || focusedField === 'email' ? 1.5 : 1
+                                borderWidth: errors.email || focusedField === 'email' ? 1.5 : 1
                             }
                         ]}>
-                            <TextInput
-                                style={[styles.inputField, { color: colors.textPrimary }]}
-                                placeholder="Correo electrónico"
-                                placeholderTextColor={colors.textSecondary}
-                                keyboardType="email-address"
-                                autoCapitalize="none"
-                                autoCorrect={false}
-                                maxLength={254}
-                                value={email}
-                                onChangeText={(text) => {
-                                    setEmail(text);
-                                    clearFieldError('email');
-                                }}
-                                onFocus={() => setFocusedField('email')}
-                                onBlur={() => {
-                                    setFocusedField(null);
-                                    if (email.trim()) {
-                                        const err = validarEmailCliente(email);
-                                        if (err) setFieldErrors(prev => ({ ...prev, email: err }));
-                                    }
-                                }}
+                            <Controller
+                                control={control}
+                                name="email"
+                                render={({ field: { onChange, onBlur, value } }) => (
+                                    <TextInput
+                                        ref={emailInputRef}
+                                        style={[styles.inputField, { color: colors.textPrimary }]}
+                                        placeholder="Correo electrónico"
+                                        placeholderTextColor={colors.textSecondary}
+                                        keyboardType="email-address"
+                                        autoCapitalize="none"
+                                        autoCorrect={false}
+                                        maxLength={254}
+                                        value={value}
+                                        onChangeText={(text) => {
+                                            onChange(text);
+                                            if (errorMessage) setErrorMessage('');
+                                        }}
+                                        onFocus={() => setFocusedField('email')}
+                                        onBlur={() => {
+                                            setFocusedField(null);
+                                            onBlur();
+                                        }}
+                                        editable={!registerMutation.isPending}
+                                        accessibilityLabel="Correo electrónico"
+                                        accessibilityState={{ disabled: registerMutation.isPending }}
+                                    />
+                                )}
                             />
-                            {fieldErrors.email && (
+                            {errors.email && (
                                 <View style={styles.eyeIconContainer}>
-                                    <Ionicons name="alert-circle" size={20} color={colors.error} />
+                                    <Ionicons name="alert-circle" size={20} color={colors.error} accessible={false} />
                                 </View>
                             )}
                         </View>
-                        {renderFieldError(fieldErrors.email)}
+                        {renderFieldError(errors.email?.message)}
                     </View>
 
                     {/* Teléfono */}
@@ -395,42 +401,48 @@ export default function RegisterScreen({ navigation, route }: any) {
                             styles.inputContainer,
                             {
                                 backgroundColor: colors.cardBackground,
-                                borderColor: fieldErrors.phone
+                                borderColor: errors.phone
                                     ? colors.error
                                     : focusedField === 'phone'
                                     ? colors.buttonMain
                                     : colors.border,
-                                borderWidth: fieldErrors.phone || focusedField === 'phone' ? 1.5 : 1
+                                borderWidth: errors.phone || focusedField === 'phone' ? 1.5 : 1
                             }
                         ]}>
-                            <TextInput
-                                style={[styles.inputField, { color: colors.textPrimary }]}
-                                placeholder="Número de teléfono (10 dígitos)"
-                                placeholderTextColor={colors.textSecondary}
-                                keyboardType="number-pad"
-                                maxLength={10}
-                                value={phone}
-                                onChangeText={(text) => {
-                                    const onlyDigits = text.replace(/\D/g, '').slice(0, 10);
-                                    setPhone(onlyDigits);
-                                    clearFieldError('phone');
-                                }}
-                                onFocus={() => setFocusedField('phone')}
-                                onBlur={() => {
-                                    setFocusedField(null);
-                                    if (phone.trim()) {
-                                        const err = validarTelefonoCliente(phone);
-                                        if (err) setFieldErrors(prev => ({ ...prev, phone: err }));
-                                    }
-                                }}
+                            <Controller
+                                control={control}
+                                name="phone"
+                                render={({ field: { onChange, onBlur, value } }) => (
+                                    <TextInput
+                                        ref={phoneInputRef}
+                                        style={[styles.inputField, { color: colors.textPrimary }]}
+                                        placeholder="Número de teléfono (10 dígitos)"
+                                        placeholderTextColor={colors.textSecondary}
+                                        keyboardType="number-pad"
+                                        maxLength={10}
+                                        value={value}
+                                        onChangeText={(text) => {
+                                            onChange(text.replace(/\D/g, '').slice(0, 10));
+                                            if (errorMessage) setErrorMessage('');
+                                        }}
+                                        onFocus={() => setFocusedField('phone')}
+                                        onBlur={() => {
+                                            setFocusedField(null);
+                                            onBlur();
+                                        }}
+                                        editable={!registerMutation.isPending}
+                                        accessibilityLabel="Número de teléfono"
+                                        accessibilityState={{ disabled: registerMutation.isPending }}
+                                    />
+                                )}
                             />
-                            {fieldErrors.phone && (
+                            {errors.phone && (
                                 <View style={styles.eyeIconContainer}>
-                                    <Ionicons name="alert-circle" size={20} color={colors.error} />
+                                    <Ionicons name="alert-circle" size={20} color={colors.error} accessible={false} />
                                 </View>
                             )}
                         </View>
-                        {renderFieldError(fieldErrors.phone)}
+                        {renderFieldError(errors.phone?.message)}
                     </View>
 
                     {/* Contraseña */}
@@ -439,39 +451,51 @@ export default function RegisterScreen({ navigation, route }: any) {
                             styles.inputContainer, 
                             { 
                                 backgroundColor: colors.cardBackground, 
-                                borderColor: fieldErrors.password
+                                borderColor: errors.password
                                     ? colors.error
                                     : focusedField === 'password'
                                     ? colors.buttonMain
                                     : colors.border,
-                                borderWidth: fieldErrors.password || focusedField === 'password' ? 1.5 : 1
+                                borderWidth: errors.password || focusedField === 'password' ? 1.5 : 1
                             }
                         ]}>
-                            <TextInput
-                                style={[styles.inputField, { color: colors.textPrimary }]}
-                                placeholder="Contraseña segura"
-                                placeholderTextColor={colors.textSecondary}
-                                secureTextEntry={!showPassword}
-                                maxLength={128}
-                                value={password}
-                                onChangeText={(text) => {
-                                    setPassword(text);
-                                    clearFieldError('password');
-                                }}
-                                onFocus={() => setFocusedField('password')}
-                                onBlur={() => {
-                                    setFocusedField(null);
-                                    if (password) {
-                                        const err = validarPasswordCliente(password, { email, fullName });
-                                        if (err) setFieldErrors(prev => ({ ...prev, password: err }));
-                                    }
-                                }}
+                            <Controller
+                                control={control}
+                                name="password"
+                                render={({ field: { onChange, onBlur, value } }) => (
+                                    <TextInput
+                                        ref={passwordInputRef}
+                                        style={[styles.inputField, { color: colors.textPrimary }]}
+                                        placeholder="Contraseña segura"
+                                        placeholderTextColor={colors.textSecondary}
+                                        secureTextEntry={!showPassword}
+                                        maxLength={128}
+                                        value={value}
+                                        onChangeText={(text) => {
+                                            onChange(text);
+                                            if (errorMessage) setErrorMessage('');
+                                        }}
+                                        onFocus={() => setFocusedField('password')}
+                                        onBlur={() => {
+                                            setFocusedField(null);
+                                            onBlur();
+                                        }}
+                                        editable={!registerMutation.isPending}
+                                        accessibilityLabel="Contraseña"
+                                        accessibilityState={{ disabled: registerMutation.isPending }}
+                                    />
+                                )}
                             />
-                            <TouchableOpacity onPress={() => setShowPassword(!showPassword)} style={styles.eyeIconContainer}>
-                                <Ionicons name={showPassword ? "eye-off-outline" : "eye-outline"} size={22} color={fieldErrors.password ? colors.error : colors.textSecondary} />
+                            <TouchableOpacity
+                                onPress={() => setShowPassword(!showPassword)}
+                                style={styles.eyeIconContainer}
+                                accessibilityRole="button"
+                                accessibilityLabel={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
+                            >
+                                <Ionicons name={showPassword ? "eye-off-outline" : "eye-outline"} size={22} color={errors.password ? colors.error : colors.textSecondary} accessible={false} />
                             </TouchableOpacity>
                         </View>
-                        {renderFieldError(fieldErrors.password)}
+                        {renderFieldError(errors.password?.message)}
 
                         {(focusedField === 'password' || password.length > 0) && (
                             <View style={[styles.passwordChecklist, { backgroundColor: colors.cardBackground, borderColor: colors.border }]}>
@@ -491,38 +515,51 @@ export default function RegisterScreen({ navigation, route }: any) {
                             styles.inputContainer, 
                             { 
                                 backgroundColor: colors.cardBackground, 
-                                borderColor: fieldErrors.confirmPassword
+                                borderColor: errors.confirmPassword
                                     ? colors.error
                                     : focusedField === 'confirmPassword'
                                     ? colors.buttonMain
                                     : colors.border,
-                                borderWidth: fieldErrors.confirmPassword || focusedField === 'confirmPassword' ? 1.5 : 1
+                                borderWidth: errors.confirmPassword || focusedField === 'confirmPassword' ? 1.5 : 1
                             }
                         ]}>
-                            <TextInput
-                                style={[styles.inputField, { color: colors.textPrimary }]}
-                                placeholder="Confirmar contraseña"
-                                placeholderTextColor={colors.textSecondary}
-                                secureTextEntry={!showConfirmPassword}
-                                maxLength={128}
-                                value={confirmPassword}
-                                onChangeText={(text) => {
-                                    setConfirmPassword(text);
-                                    clearFieldError('confirmPassword');
-                                }}
-                                onFocus={() => setFocusedField('confirmPassword')}
-                                onBlur={() => {
-                                    setFocusedField(null);
-                                    if (confirmPassword && password !== confirmPassword) {
-                                        setFieldErrors(prev => ({ ...prev, confirmPassword: 'Las contraseñas no coinciden' }));
-                                    }
-                                }}
+                            <Controller
+                                control={control}
+                                name="confirmPassword"
+                                render={({ field: { onChange, onBlur, value } }) => (
+                                    <TextInput
+                                        ref={confirmPasswordInputRef}
+                                        style={[styles.inputField, { color: colors.textPrimary }]}
+                                        placeholder="Confirmar contraseña"
+                                        placeholderTextColor={colors.textSecondary}
+                                        secureTextEntry={!showConfirmPassword}
+                                        maxLength={128}
+                                        value={value}
+                                        onChangeText={(text) => {
+                                            onChange(text);
+                                            if (errorMessage) setErrorMessage('');
+                                        }}
+                                        onFocus={() => setFocusedField('confirmPassword')}
+                                        onBlur={() => {
+                                            setFocusedField(null);
+                                            onBlur();
+                                        }}
+                                        editable={!registerMutation.isPending}
+                                        accessibilityLabel="Confirmar contraseña"
+                                        accessibilityState={{ disabled: registerMutation.isPending }}
+                                    />
+                                )}
                             />
-                            <TouchableOpacity onPress={() => setShowConfirmPassword(!showConfirmPassword)} style={styles.eyeIconContainer}>
-                                <Ionicons name={showConfirmPassword ? "eye-off-outline" : "eye-outline"} size={22} color={fieldErrors.confirmPassword ? colors.error : colors.textSecondary} />
+                            <TouchableOpacity
+                                onPress={() => setShowConfirmPassword(!showConfirmPassword)}
+                                style={styles.eyeIconContainer}
+                                accessibilityRole="button"
+                                accessibilityLabel={showConfirmPassword ? "Ocultar confirmación de contraseña" : "Mostrar confirmación de contraseña"}
+                            >
+                                <Ionicons name={showConfirmPassword ? "eye-off-outline" : "eye-outline"} size={22} color={errors.confirmPassword ? colors.error : colors.textSecondary} accessible={false} />
                             </TouchableOpacity>
                         </View>
-                        {renderFieldError(fieldErrors.confirmPassword)}
+                        {renderFieldError(errors.confirmPassword?.message)}
                     </View>
 
                     {/* Selección de Rol */}
@@ -532,18 +569,20 @@ export default function RegisterScreen({ navigation, route }: any) {
                             <TouchableOpacity
                                 style={[
                                     styles.roleCard,
-                                    { backgroundColor: colors.cardBackground, borderColor: fieldErrors.role ? colors.error : colors.border },
+                                    { backgroundColor: colors.cardBackground, borderColor: errors.role ? colors.error : colors.border },
                                     role === 'student' && [styles.roleCardActive, { borderColor: colors.accent, backgroundColor: isDark ? colors.backgroundSecondary : palette.infoSoft }]
                                 ]}
                                 onPress={() => {
-                                    setRole('student');
-                                    clearFieldError('role');
+                                    setValue('role', 'student', { shouldValidate: true, shouldDirty: true });
+                                    clearErrors('role');
                                 }}
+                                accessibilityRole="button"
+                                accessibilityState={{ selected: role === 'student' }}
                             >
                                 <Ionicons
                                     name="school-outline"
                                     size={32}
-                                    color={role === 'student' ? colors.accent : fieldErrors.role ? colors.error : colors.textSecondary}
+                                    color={role === 'student' ? colors.accent : errors.role ? colors.error : colors.textSecondary}
                                 />
                                 <Text style={[
                                     styles.roleText,
@@ -555,18 +594,20 @@ export default function RegisterScreen({ navigation, route }: any) {
                             <TouchableOpacity
                                 style={[
                                     styles.roleCard,
-                                    { backgroundColor: colors.cardBackground, borderColor: fieldErrors.role ? colors.error : colors.border },
+                                    { backgroundColor: colors.cardBackground, borderColor: errors.role ? colors.error : colors.border },
                                     role === 'landlord' && [styles.roleCardActive, { borderColor: colors.accent, backgroundColor: isDark ? colors.backgroundSecondary : palette.infoSoft }]
                                 ]}
                                 onPress={() => {
-                                    setRole('landlord');
-                                    clearFieldError('role');
+                                    setValue('role', 'landlord', { shouldValidate: true, shouldDirty: true });
+                                    clearErrors('role');
                                 }}
+                                accessibilityRole="button"
+                                accessibilityState={{ selected: role === 'landlord' }}
                             >
                                 <Ionicons
                                     name="home-outline"
                                     size={32}
-                                    color={role === 'landlord' ? colors.accent : fieldErrors.role ? colors.error : colors.textSecondary}
+                                    color={role === 'landlord' ? colors.accent : errors.role ? colors.error : colors.textSecondary}
                                 />
                                 <Text style={[
                                     styles.roleText,
@@ -575,7 +616,7 @@ export default function RegisterScreen({ navigation, route }: any) {
                                 ]}>Arrendador</Text>
                             </TouchableOpacity>
                         </View>
-                        {renderFieldError(fieldErrors.role)}
+                        {renderFieldError(errors.role?.message)}
                     </View>
 
                     {/* Selección de Género */}
@@ -586,18 +627,20 @@ export default function RegisterScreen({ navigation, route }: any) {
                                 id='man_button'
                                 style={[
                                     styles.genderCard,
-                                    { backgroundColor: colors.cardBackground, borderColor: fieldErrors.gender ? colors.error : colors.border },
+                                    { backgroundColor: colors.cardBackground, borderColor: errors.gender ? colors.error : colors.border },
                                     gender === 'man' && [styles.genderCardActive, { borderColor: colors.accent, backgroundColor: isDark ? colors.backgroundSecondary : palette.infoSoft }]
                                 ]}
                                 onPress={() => {
-                                    setGenger('man');
-                                    clearFieldError('gender');
+                                    setValue('gender', 'man', { shouldValidate: true, shouldDirty: true });
+                                    clearErrors('gender');
                                 }}
+                                accessibilityRole="button"
+                                accessibilityState={{ selected: gender === 'man' }}
                             >
                                 <MaterialCommunityIcons 
                                     name='human-male'
                                     size={32}
-                                    color={gender === 'man' ? colors.accent : fieldErrors.gender ? colors.error : colors.textSecondary}
+                                    color={gender === 'man' ? colors.accent : errors.gender ? colors.error : colors.textSecondary}
                                 />
                                 <Text 
                                     numberOfLines={1}
@@ -613,18 +656,20 @@ export default function RegisterScreen({ navigation, route }: any) {
                                 id='woman_button'
                                 style={[
                                     styles.genderCard,
-                                    { backgroundColor: colors.cardBackground, borderColor: fieldErrors.gender ? colors.error : colors.border },
+                                    { backgroundColor: colors.cardBackground, borderColor: errors.gender ? colors.error : colors.border },
                                     gender === 'woman' && [styles.genderCardActive, { borderColor: colors.accent, backgroundColor: isDark ? colors.backgroundSecondary : palette.infoSoft }]
                                 ]}
                                 onPress={() => {
-                                    setGenger('woman');
-                                    clearFieldError('gender');
+                                    setValue('gender', 'woman', { shouldValidate: true, shouldDirty: true });
+                                    clearErrors('gender');
                                 }}
+                                accessibilityRole="button"
+                                accessibilityState={{ selected: gender === 'woman' }}
                             >
                                 <MaterialCommunityIcons 
                                     name='human-female'
                                     size={32}
-                                    color={gender === 'woman' ? colors.accent : fieldErrors.gender ? colors.error : colors.textSecondary}
+                                    color={gender === 'woman' ? colors.accent : errors.gender ? colors.error : colors.textSecondary}
                                 />
                                 <Text 
                                     numberOfLines={1}
@@ -640,18 +685,20 @@ export default function RegisterScreen({ navigation, route }: any) {
                                 id='helicopter_button'
                                 style={[
                                     styles.genderCard,
-                                    { backgroundColor: colors.cardBackground, borderColor: fieldErrors.gender ? colors.error : colors.border },
+                                    { backgroundColor: colors.cardBackground, borderColor: errors.gender ? colors.error : colors.border },
                                     gender === 'non-binary' && [styles.genderCardActive, { borderColor: colors.accent, backgroundColor: isDark ? colors.backgroundSecondary : palette.infoSoft }]
                                 ]}
                                 onPress={() => {
-                                    setGenger('non-binary');
-                                    clearFieldError('gender');
+                                    setValue('gender', 'non-binary', { shouldValidate: true, shouldDirty: true });
+                                    clearErrors('gender');
                                 }}
+                                accessibilityRole="button"
+                                accessibilityState={{ selected: gender === 'non-binary' }}
                             >
                                 <MaterialCommunityIcons 
                                     name='human-non-binary'
                                     size={32}
-                                    color={gender === 'non-binary' ? colors.accent : fieldErrors.gender ? colors.error : colors.textSecondary}
+                                    color={gender === 'non-binary' ? colors.accent : errors.gender ? colors.error : colors.textSecondary}
                                 />
                                 <Text 
                                     numberOfLines={1}
@@ -664,7 +711,7 @@ export default function RegisterScreen({ navigation, route }: any) {
                                 >No Binario</Text>
                             </TouchableOpacity>
                         </View>
-                        {renderFieldError(fieldErrors.gender)}
+                        {renderFieldError(errors.gender?.message)}
                     </View>
 
                     {/* Botón Continuar */}
@@ -672,6 +719,9 @@ export default function RegisterScreen({ navigation, route }: any) {
                         style={[styles.registerButton, { backgroundColor: colors.buttonMain }, registerMutation.isPending && styles.registerButtonDisabled]} 
                         onPress={handleRegister}
                         disabled={registerMutation.isPending}
+                        accessibilityRole="button"
+                        accessibilityLabel="Continuar con el registro"
+                        accessibilityState={{ disabled: registerMutation.isPending, busy: registerMutation.isPending }}
                     >
                         {registerMutation.isPending ? (
                             <ActivityIndicator color={colors.buttonText} />
@@ -683,7 +733,7 @@ export default function RegisterScreen({ navigation, route }: any) {
 
                 <View style={styles.footerContainer}>
                     <Text style={[styles.footerText, { color: colors.textSecondary }]}>¿Ya tienes cuenta? </Text>
-                    <TouchableOpacity onPress={() => navigation.goBack()}>
+                    <TouchableOpacity onPress={() => navigation.goBack()} accessibilityRole="button" accessibilityLabel="Iniciar sesión">
                         <Text style={[styles.loginText, { color: colors.buttonMain }]}>Iniciar sesión</Text>
                     </TouchableOpacity>
                 </View>

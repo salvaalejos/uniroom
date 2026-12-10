@@ -13,8 +13,12 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useForm, useWatch } from 'react-hook-form';
+import type { FieldErrors } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { useTheme } from '../context/ThemeContext';
 import { API_BASE_URL } from '../config';
+import { verifyEmailSchema, type VerifyEmailFormValues } from '../forms/schemas/verifyEmail';
 
 const OTP_LENGTH = 6;
 const RESEND_COOLDOWN = 60;
@@ -23,13 +27,27 @@ export default function VerificarEmailScreen({ navigation, route }: any) {
     const [email] = useState((route.params?.email || '').trim().toLowerCase());
     const [password, setPassword] = useState(route.params?.password || '');
 
-    const [otp, setOtp] = useState('');
     const [isLoading, setIsLoading] = useState(false);
     const [errorMessage, setErrorMessage] = useState('');
     const [countdown, setCountdown] = useState(0);
     const [resending, setResending] = useState(false);
     const { colors, isDark } = useTheme();
-    
+
+    const {
+        control,
+        handleSubmit,
+        setValue,
+        setError,
+        clearErrors,
+        formState: { errors },
+    } = useForm<VerifyEmailFormValues>({
+        resolver: zodResolver(verifyEmailSchema),
+        mode: 'onSubmit',
+        defaultValues: { otp: '' },
+    });
+
+    const otp = useWatch({ control, name: 'otp' });
+
     const inputRefs = useRef<(TextInput | null)[]>([]);
 
     useEffect(() => {
@@ -60,12 +78,7 @@ export default function VerificarEmailScreen({ navigation, route }: any) {
         return payload.rol ?? payload.role ?? payload.usuario?.rol ?? payload.user?.rol ?? payload.user?.role ?? '';
     };
 
-    const verifyCodeAndLogin = async () => {
-        if (otp.length !== OTP_LENGTH) {
-            setErrorMessage('Ingresa los 6 dígitos del código enviado a tu correo.');
-            return;
-        }
-        
+    const onSubmit = async (values: VerifyEmailFormValues) => {
         setIsLoading(true);
         setErrorMessage('');
 
@@ -73,7 +86,7 @@ export default function VerificarEmailScreen({ navigation, route }: any) {
             const verifyResponse = await fetch(`${API_BASE_URL}/auth/verify-otp`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ email, codigo: otp })
+                body: JSON.stringify({ email, codigo: values.otp })
             });
 
             const verifyPayload = await verifyResponse.json().catch(() => ({}));
@@ -115,20 +128,31 @@ export default function VerificarEmailScreen({ navigation, route }: any) {
             await AsyncStorage.setItem('userId', String(userId));
             if (userName) await AsyncStorage.setItem('userName', String(userName));
             if (userRole) await AsyncStorage.setItem('userRole', String(userRole));
-            await AsyncStorage.removeItem('pendingAuth'); 
-            
+            await AsyncStorage.removeItem('pendingAuth');
+
             setPassword('');
 
             navigation.replace('Navigator', { userId, token });
 
         } catch (error: any) {
-            setErrorMessage(error?.message ?? 'Error en la verificación');
-            setOtp('');
+            const message = error?.message ?? 'Error en la verificación';
+            setError('otp', { type: 'server', message });
+            setErrorMessage(message);
+            setValue('otp', '');
             inputRefs.current[0]?.focus();
         } finally {
             setIsLoading(false);
         }
     };
+
+    const onInvalid = (formErrors: FieldErrors<VerifyEmailFormValues>) => {
+        if (formErrors.otp) {
+            setErrorMessage(formErrors.otp.message ?? 'Ingresa los 6 dígitos del código enviado a tu correo.');
+            inputRefs.current[0]?.focus();
+        }
+    };
+
+    const verifyCodeAndLogin = handleSubmit(onSubmit, onInvalid);
 
     const handleResend = async () => {
         if (countdown > 0 || resending) return;
@@ -164,11 +188,12 @@ export default function VerificarEmailScreen({ navigation, route }: any) {
     const handleChangeText = (text: string, index: number) => {
         const cleanText = text.replace(/[^0-9]/g, '');
         if (errorMessage) setErrorMessage('');
-        
+        clearErrors('otp');
+
         if (cleanText.length > 0) {
             const newOtp = otp + cleanText;
-            setOtp(newOtp.slice(0, OTP_LENGTH));
-            
+            setValue('otp', newOtp.slice(0, OTP_LENGTH), { shouldValidate: false });
+
             if (index < OTP_LENGTH - 1 && newOtp.length < OTP_LENGTH) {
                 inputRefs.current[index + 1]?.focus();
             }
@@ -177,8 +202,7 @@ export default function VerificarEmailScreen({ navigation, route }: any) {
 
     const handleBackspace = (index: number) => {
         if (otp.length > 0 && index >= 0) {
-            const newOtp = otp.slice(0, -1);
-            setOtp(newOtp);
+            setValue('otp', otp.slice(0, -1), { shouldValidate: false });
             if (index > 0) {
                 inputRefs.current[index - 1]?.focus();
             }
@@ -235,13 +259,15 @@ export default function VerificarEmailScreen({ navigation, route }: any) {
                             }}
                             editable={!isLoading}
                             selectTextOnFocus
+                            accessibilityLabel={`Dígito ${index + 1} del código de verificación`}
+                            accessibilityState={{ disabled: isLoading }}
                         />
                     ))}
                 </View>
 
                 {errorMessage ? (
-                    <View style={[styles.errorContainer, { backgroundColor: colors.errorBackground, borderColor: colors.error }]}>
-                        <Ionicons name="alert-circle" size={20} color={colors.error} />
+                    <View style={[styles.errorContainer, { backgroundColor: colors.errorBackground, borderColor: colors.error }]} accessibilityLiveRegion="assertive">
+                        <Ionicons name="alert-circle" size={20} color={colors.error} accessible={false} />
                         <Text style={[styles.errorText, { color: colors.error }]}>{errorMessage}</Text>
                     </View>
                 ) : null}
@@ -254,6 +280,9 @@ export default function VerificarEmailScreen({ navigation, route }: any) {
                     ]}
                     onPress={verifyCodeAndLogin}
                     disabled={isLoading || otp.length !== OTP_LENGTH}
+                    accessibilityRole="button"
+                    accessibilityLabel="Verificar código"
+                    accessibilityState={{ disabled: isLoading || otp.length !== OTP_LENGTH, busy: isLoading }}
                 >
                     {isLoading ? (
                         <ActivityIndicator color={colors.buttonText} />
@@ -268,7 +297,7 @@ export default function VerificarEmailScreen({ navigation, route }: any) {
                             Esperar {formatTime(countdown)} para reenviar
                         </Text>
                     ) : (
-                        <TouchableOpacity onPress={handleResend} disabled={resending}>
+                        <TouchableOpacity onPress={handleResend} disabled={resending} accessibilityRole="button" accessibilityLabel="Reenviar código" accessibilityState={{ disabled: resending, busy: resending }}>
                             {resending ? (
                                 <ActivityIndicator size="small" color={colors.accent} />
                             ) : (
@@ -281,8 +310,11 @@ export default function VerificarEmailScreen({ navigation, route }: any) {
                 <TouchableOpacity
                     style={styles.backButton}
                     onPress={() => navigation.goBack()}
+                    accessibilityRole="button"
+                    accessibilityLabel="Volver"
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                 >
-                    <Ionicons name="arrow-back" size={20} color={colors.textSecondary} />
+                    <Ionicons name="arrow-back" size={20} color={colors.textSecondary} accessible={false} />
                     <Text style={[styles.backLink, { color: colors.textSecondary }]}>Volver</Text>
                 </TouchableOpacity>
             </View>

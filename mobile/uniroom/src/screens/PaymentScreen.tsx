@@ -1,5 +1,5 @@
 import { palette } from '../theme/palette';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
     View, Text, TextInput, TouchableOpacity, StyleSheet, 
     ActivityIndicator, Alert, KeyboardAvoidingView, Platform, ScrollView, Switch 
@@ -10,20 +10,12 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useTheme } from '../context/ThemeContext';
 import { API_BASE_URL } from '../config';
 import { SavedCard } from '../types/payments';
-import {
-    validarLuhnTarjeta,
-    validarExpiracionTarjeta,
-    validarNombreCompletoCliente,
-} from '../utils/validation';
+import { Controller, useForm, useWatch } from 'react-hook-form';
+import type { FieldErrors } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { paymentSchema, type PaymentFormValues } from '../forms/schemas/payment';
 
 const MP_PUBLIC_KEY = process.env.EXPO_PUBLIC_MP_PUBLIC_KEY || "TEST-PUBLIC-KEY-REEMPLAZAR";
-
-type PaymentFieldErrors = {
-    cardNumber?: string;
-    expiration?: string;
-    cvc?: string;
-    cardholderName?: string;
-};
 
 export default function PaymentScreen({ navigation, route }: any) {
     const insets = useSafeAreaInsets();
@@ -37,12 +29,7 @@ export default function PaymentScreen({ navigation, route }: any) {
     
     const esRenta = tipoPago === 'renta' || !!id_inmueble;
     
-    const [cardNumber, setCardNumber] = useState('');
-    const [expiration, setExpiration] = useState('');
-    const [cvc, setCvc] = useState('');
-    const [cardholderName, setCardholderName] = useState('');
     const [saveCard, setSaveCard] = useState(false);
-    const [fieldErrors, setFieldErrors] = useState<PaymentFieldErrors>({});
     
     const [isLoading, setIsLoading] = useState(false);
     const [errorMessage, setErrorMessage] = useState('');
@@ -52,7 +39,37 @@ export default function PaymentScreen({ navigation, route }: any) {
     const [savedCards, setSavedCards] = useState<SavedCard[]>([]);
     const [selectedCard, setSelectedCard] = useState<SavedCard | null>(null);
     const [loadingCards, setLoadingCards] = useState(true);
-    const [useNewCard, setUseNewCard] = useState(false);
+
+    const cardNumberInputRef = useRef<TextInput>(null);
+    const expirationInputRef = useRef<TextInput>(null);
+    const cvcInputRef = useRef<TextInput>(null);
+    const cardholderInputRef = useRef<TextInput>(null);
+
+    const {
+        control,
+        handleSubmit,
+        setValue,
+        setError,
+        clearErrors,
+        formState: { errors },
+    } = useForm<PaymentFormValues>({
+        resolver: zodResolver(paymentSchema),
+        mode: 'onSubmit',
+        defaultValues: {
+            useNewCard: false,
+            cardNumber: '',
+            expiration: '',
+            cvc: '',
+            cardholderName: '',
+        },
+    });
+
+    const values = useWatch({ control });
+    const cardNumber = values.cardNumber ?? '';
+    const expiration = values.expiration ?? '';
+    const cvc = values.cvc ?? '';
+    const cardholderName = values.cardholderName ?? '';
+    const useNewCard = values.useNewCard ?? false;
 
     useEffect(() => {
         loadSavedCards();
@@ -60,13 +77,6 @@ export default function PaymentScreen({ navigation, route }: any) {
 
     const getAuthToken = async () => {
         return routeToken || (await AsyncStorage.getItem('token')) || '';
-    };
-
-    const clearFieldError = (field: keyof PaymentFieldErrors) => {
-        if (fieldErrors[field]) {
-            setFieldErrors(prev => ({ ...prev, [field]: undefined }));
-        }
-        if (errorMessage) setErrorMessage('');
     };
 
     const loadSavedCards = async () => {
@@ -80,13 +90,13 @@ export default function PaymentScreen({ navigation, route }: any) {
             if (data.cards && data.cards.length > 0) {
                 setSavedCards(data.cards);
                 setSelectedCard(data.cards[0]);
-                setUseNewCard(false);
+                setValue('useNewCard', false);
             } else {
-                setUseNewCard(true);
+                setValue('useNewCard', true);
             }
         } catch (error) {
             console.log("Error cargando tarjetas:", error);
-            setUseNewCard(true);
+            setValue('useNewCard', true);
         } finally {
             setLoadingCards(false);
         }
@@ -111,7 +121,7 @@ export default function PaymentScreen({ navigation, route }: any) {
                             setSavedCards(prev => prev.filter(c => c.id !== cardId));
                             if (selectedCard?.id === cardId) {
                                 setSelectedCard(null);
-                                setUseNewCard(true);
+                                setValue('useNewCard', true);
                             }
                         } catch (error) {
                             Alert.alert("Error", "No se pudo eliminar la tarjeta");
@@ -128,18 +138,17 @@ export default function PaymentScreen({ navigation, route }: any) {
         if (cleaned.length > 0) {
             formatted = cleaned.match(/.{1,4}/g)?.join(' ') || cleaned;
         }
-        setCardNumber(formatted.substring(0, 19));
-        clearFieldError('cardNumber');
+        setValue('cardNumber', formatted.substring(0, 19), { shouldDirty: true });
+        clearErrors('cardNumber');
     };
 
     const handleExpirationChange = (text: string) => {
         const cleaned = text.replace(/\D/g, '');
-        if (cleaned.length >= 3) {
-            setExpiration(`${cleaned.substring(0, 2)}/${cleaned.substring(2, 4)}`);
-        } else {
-            setExpiration(cleaned);
-        }
-        clearFieldError('expiration');
+        const formatted = cleaned.length >= 3
+            ? `${cleaned.substring(0, 2)}/${cleaned.substring(2, 4)}`
+            : cleaned;
+        setValue('expiration', formatted, { shouldDirty: true });
+        clearErrors('expiration');
     };
 
     const getPaymentMethodId = (number: string) => {
@@ -177,54 +186,12 @@ export default function PaymentScreen({ navigation, route }: any) {
     
     const currentCardStyle = cardStyles[cardType as keyof typeof cardStyles];
 
-    const validatePaymentFields = (): boolean => {
-        const errors: PaymentFieldErrors = {};
-
-        if (useNewCard) {
-            const cleanDigits = cardNumber.replace(/\D/g, '');
-            if (!cleanDigits) {
-                errors.cardNumber = "Ingresa el número de la tarjeta";
-            } else if (cleanDigits.length < 15 || cleanDigits.length > 16 || !validarLuhnTarjeta(cleanDigits)) {
-                errors.cardNumber = "Ingresa un número de tarjeta válido (15 o 16 dígitos)";
-            }
-
-            const expErr = validarExpiracionTarjeta(expiration);
-            if (expErr) {
-                errors.expiration = expErr;
-            }
-
-            const expectedCvcLen = cardType === 'amex' ? 4 : 3;
-            if (!cvc || !/^\d{3,4}$/.test(cvc)) {
-                errors.cvc = `Ingresa los ${expectedCvcLen} dígitos del CVC`;
-            }
-
-            const holderErr = validarNombreCompletoCliente(cardholderName);
-            if (holderErr) {
-                errors.cardholderName = holderErr;
-            }
-        } else {
-            if (!selectedCard) {
-                setErrorMessage("Selecciona una tarjeta para pagar.");
-                return false;
-            }
-            if (!cvc || !/^\d{3,4}$/.test(cvc)) {
-                errors.cvc = "Ingresa el código de seguridad (CVC) de 3 o 4 dígitos";
-            }
-        }
-
-        setFieldErrors(errors);
-        if (Object.keys(errors).length > 0) {
-            setErrorMessage("Por favor revisa los datos de la tarjeta marcados en rojo.");
-            return false;
-        }
-        return true;
-    };
-
-    const processPayment = async () => {
+    const onSubmit = async (values: PaymentFormValues) => {
         setErrorMessage('');
         setSuccessMessage('');
 
-        if (!validatePaymentFields()) {
+        if (!values.useNewCard && !selectedCard) {
+            setErrorMessage("Selecciona una tarjeta para pagar.");
             return;
         }
 
@@ -235,20 +202,19 @@ export default function PaymentScreen({ navigation, route }: any) {
             let paymentMethodId: string;
             let issuerId: string | undefined;
 
-            if (useNewCard) {
-                // 1. Obtener Token de la tarjeta nueva desde Mercado Pago
-                const expirationMonth = expiration.split('/')[0];
-                const expirationYear = "20" + expiration.split('/')[1];
+            if (values.useNewCard) {
+                const expirationMonth = values.expiration.split('/')[0];
+                const expirationYear = "20" + values.expiration.split('/')[1];
 
                 const tokenResponse = await fetch(`https://api.mercadopago.com/v1/card_tokens?public_key=${MP_PUBLIC_KEY}`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
-                        card_number: cardNumber.replace(/\s/g, ''),
+                        card_number: values.cardNumber.replace(/\s/g, ''),
                         expiration_month: parseInt(expirationMonth, 10),
                         expiration_year: parseInt(expirationYear, 10),
-                        security_code: cvc,
-                        cardholder: { name: cardholderName.trim() }
+                        security_code: values.cvc,
+                        cardholder: { name: values.cardholderName.trim() }
                     })
                 });
 
@@ -258,16 +224,15 @@ export default function PaymentScreen({ navigation, route }: any) {
                 }
 
                 cardToken = tokenData.id;
-                paymentMethodId = getPaymentMethodId(cardNumber);
+                paymentMethodId = getPaymentMethodId(values.cardNumber);
                 issuerId = tokenData.issuer_id ? String(tokenData.issuer_id) : undefined;
             } else {
-                // Usar tarjeta guardada: generar token desde la tarjeta guardada en Mercado Pago
                 const tokenResponse = await fetch(`https://api.mercadopago.com/v1/card_tokens?public_key=${MP_PUBLIC_KEY}`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
                         card_id: selectedCard!.id,
-                        security_code: cvc
+                        security_code: values.cvc
                     })
                 });
 
@@ -283,7 +248,6 @@ export default function PaymentScreen({ navigation, route }: any) {
 
             const authToken = await getAuthToken();
 
-            // 2. Enviar Token a nuestro Backend para cobrar con Mercado Pago
             const backendResponse = await fetch(`${API_BASE_URL}/payments/process`, {
                 method: 'POST',
                 headers: {
@@ -295,7 +259,7 @@ export default function PaymentScreen({ navigation, route }: any) {
                     payment_method_id: paymentMethodId,
                     id_inmueble: Number(id_inmueble),
                     installments: 1,
-                    saveCard: useNewCard ? saveCard : false,
+                    saveCard: values.useNewCard ? saveCard : false,
                     issuer_id: issuerId
                 })
             });
@@ -318,6 +282,16 @@ export default function PaymentScreen({ navigation, route }: any) {
             setIsLoading(false);
         }
     };
+
+    const onInvalid = (formErrors: FieldErrors<PaymentFormValues>) => {
+        if (formErrors.cardNumber) cardNumberInputRef.current?.focus();
+        else if (formErrors.expiration) expirationInputRef.current?.focus();
+        else if (formErrors.cvc) cvcInputRef.current?.focus();
+        else if (formErrors.cardholderName) cardholderInputRef.current?.focus();
+        setErrorMessage("Por favor revisa los datos de la tarjeta marcados en rojo.");
+    };
+
+    const processPayment = handleSubmit(onSubmit, onInvalid);
 
     const renderFieldError = (err?: string) => {
         if (!err) return null;
@@ -345,8 +319,8 @@ export default function PaymentScreen({ navigation, route }: any) {
         >
             <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scroll}>
                 
-                <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
-                    <MaterialCommunityIcons name="chevron-left" size={28} color={colors.textPrimary}/>
+                <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()} accessibilityRole="button" accessibilityLabel="Volver" hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                    <MaterialCommunityIcons name="chevron-left" size={28} color={colors.textPrimary} accessible={false} />
                 </TouchableOpacity>
 
                 <Text style={[styles.title, { color: colors.textPrimary }]}>{esRenta ? 'Pago de Renta' : 'Tarifa de Servicio'}</Text>
@@ -357,15 +331,15 @@ export default function PaymentScreen({ navigation, route }: any) {
                 </Text>
 
                 {errorMessage ? (
-                    <View style={[styles.errorContainer, { backgroundColor: isDark ? palette.darkErrorSurfaceAlt : palette.errorSoft, borderColor: isDark ? palette.darkErrorBorder : palette.errorSoftStrong }]}>
-                        <MaterialCommunityIcons name="alert-circle" size={20} color={palette.error} />
+                    <View style={[styles.errorContainer, { backgroundColor: isDark ? palette.darkErrorSurfaceAlt : palette.errorSoft, borderColor: isDark ? palette.darkErrorBorder : palette.errorSoftStrong }]} accessibilityLiveRegion="assertive">
+                        <MaterialCommunityIcons name="alert-circle" size={20} color={palette.error} accessible={false} />
                         <Text style={styles.errorTextUI}>{errorMessage}</Text>
                     </View>
                 ) : null}
 
                 {successMessage ? (
-                    <View style={[styles.successContainer, { backgroundColor: isDark ? palette.darkSuccessSurface : palette.successSoft, borderColor: isDark ? palette.darkSuccessBorder : palette.successSoft }]}>
-                        <MaterialCommunityIcons name="check-circle" size={24} color={palette.success} />
+                    <View style={[styles.successContainer, { backgroundColor: isDark ? palette.darkSuccessSurface : palette.successSoft, borderColor: isDark ? palette.darkSuccessBorder : palette.successSoft }]} accessibilityLiveRegion="polite">
+                        <MaterialCommunityIcons name="check-circle" size={24} color={palette.success} accessible={false} />
                         <View style={styles.successTextContainer}>
                             <Text style={styles.successTitle}>¡Pago Exitoso!</Text>
                             <Text style={[styles.successTextUI, { color: colors.textPrimary }]}>{successMessage}</Text>
@@ -392,10 +366,13 @@ export default function PaymentScreen({ navigation, route }: any) {
                                 ]}
                                 onPress={() => {
                                     setSelectedCard(card);
-                                    setUseNewCard(false);
-                                    setCvc('');
-                                    setFieldErrors({});
+                                    setValue('useNewCard', false);
+                                    setValue('cvc', '');
+                                    clearErrors();
                                 }}
+                                accessibilityRole="radio"
+                                accessibilityLabel={`Tarjeta terminación ${card.last_four_digits}`}
+                                accessibilityState={{ selected: !useNewCard && selectedCard?.id === card.id }}
                             >
                                 <View style={styles.savedCardLeft}>
                                     <FontAwesome 
@@ -416,8 +393,8 @@ export default function PaymentScreen({ navigation, route }: any) {
                                     {!useNewCard && selectedCard?.id === card.id && (
                                         <MaterialCommunityIcons name="check-circle" size={22} color={colors.buttonMain} />
                                     )}
-                                    <TouchableOpacity onPress={() => deleteCard(card.id)} style={styles.deleteCardBtn}>
-                                        <MaterialCommunityIcons name="trash-can-outline" size={18} color={colors.error} />
+                                    <TouchableOpacity onPress={() => deleteCard(card.id)} style={styles.deleteCardBtn} accessibilityRole="button" accessibilityLabel={`Eliminar tarjeta terminación ${card.last_four_digits}`}>
+                                        <MaterialCommunityIcons name="trash-can-outline" size={18} color={colors.error} accessible={false} />
                                     </TouchableOpacity>
                                 </View>
                             </TouchableOpacity>
@@ -426,29 +403,39 @@ export default function PaymentScreen({ navigation, route }: any) {
                         {!useNewCard && selectedCard && (
                             <View style={styles.cvcSavedContainer}>
                                 <Text style={[styles.label, { color: colors.textPrimary }]}>Código de seguridad (CVC)</Text>
-                                <TextInput 
-                                    style={[
-                                        styles.input,
-                                        {
-                                            width: 140,
-                                            backgroundColor: colors.cardBackground,
-                                            color: colors.textPrimary,
-                                            borderColor: fieldErrors.cvc ? colors.error : colors.border,
-                                            borderWidth: fieldErrors.cvc ? 1.5 : 1,
-                                        }
-                                    ]}
-                                    keyboardType="number-pad"
-                                    placeholder="CVC"
-                                    placeholderTextColor={colors.textSecondary}
-                                    secureTextEntry
-                                    maxLength={4}
-                                    value={cvc}
-                                    onChangeText={(t) => {
-                                        setCvc(t.replace(/\D/g, ''));
-                                        clearFieldError('cvc');
-                                    }}
+                                <Controller
+                                    control={control}
+                                    name="cvc"
+                                    render={({ field: { value, onChange } }) => (
+                                        <>
+                                            <TextInput 
+                                                ref={cvcInputRef}
+                                                style={[
+                                                    styles.input,
+                                                    {
+                                                        width: 140,
+                                                        backgroundColor: colors.cardBackground,
+                                                        color: colors.textPrimary,
+                                                        borderColor: errors.cvc ? colors.error : colors.border,
+                                                        borderWidth: errors.cvc ? 1.5 : 1,
+                                                    }
+                                                ]}
+                                                keyboardType="number-pad"
+                                                placeholder="CVC"
+                                                placeholderTextColor={colors.textSecondary}
+                                                secureTextEntry
+                                                maxLength={4}
+                                                value={value}
+                                                onChangeText={(t) => {
+                                                    onChange(t.replace(/\D/g, ''));
+                                                    clearErrors('cvc');
+                                                }}
+                                                accessibilityLabel="Código de seguridad de la tarjeta"
+                                            />
+                                            {renderFieldError(errors.cvc?.message)}
+                                        </>
+                                    )}
                                 />
-                                {renderFieldError(fieldErrors.cvc)}
                             </View>
                         )}
 
@@ -456,16 +443,20 @@ export default function PaymentScreen({ navigation, route }: any) {
                             style={[styles.newCardButton, { borderColor: colors.border },
                                 useNewCard && [styles.newCardButtonActive, { borderColor: colors.buttonMain, backgroundColor: isDark ? colors.backgroundSecondary : colors.accentSoft }]]}
                             onPress={() => {
-                                setUseNewCard(true);
+                                setValue('useNewCard', true);
                                 setSelectedCard(null);
-                                setCvc('');
-                                setFieldErrors({});
+                                setValue('cvc', '');
+                                clearErrors();
                             }}
+                            accessibilityRole="radio"
+                            accessibilityLabel="Usar tarjeta nueva"
+                            accessibilityState={{ selected: useNewCard }}
                         >
                             <MaterialCommunityIcons 
                                 name="credit-card-plus-outline" 
                                 size={20} 
                                 color={useNewCard ? colors.buttonMain : colors.textSecondary} 
+                                accessible={false}
                             />
                             <Text style={[styles.newCardButtonText, { color: colors.textSecondary }, useNewCard && { color: colors.buttonMain }]}>
                                 Usar tarjeta nueva
@@ -506,98 +497,130 @@ export default function PaymentScreen({ navigation, route }: any) {
                         <View style={styles.form}>
                             <View style={styles.inputGroup}>
                                 <Text style={[styles.label, { color: colors.textPrimary }]}>Número de Tarjeta</Text>
-                                <TextInput 
-                                    style={[
-                                        styles.input,
-                                        {
-                                            backgroundColor: colors.cardBackground,
-                                            borderColor: fieldErrors.cardNumber ? colors.error : colors.border,
-                                            borderWidth: fieldErrors.cardNumber ? 1.5 : 1,
-                                            color: colors.textPrimary
-                                        }
-                                    ]}
-                                    keyboardType="number-pad"
-                                    placeholder="0000 0000 0000 0000"
-                                    placeholderTextColor={colors.textSecondary}
-                                    maxLength={19}
-                                    value={cardNumber}
-                                    onChangeText={handleCardNumberChange}
+                                <Controller
+                                    control={control}
+                                    name="cardNumber"
+                                    render={({ field: { value } }) => (
+                                        <TextInput 
+                                            ref={cardNumberInputRef}
+                                            style={[
+                                                styles.input,
+                                                {
+                                                    backgroundColor: colors.cardBackground,
+                                                    borderColor: errors.cardNumber ? colors.error : colors.border,
+                                                    borderWidth: errors.cardNumber ? 1.5 : 1,
+                                                    color: colors.textPrimary
+                                                }
+                                            ]}
+                                            keyboardType="number-pad"
+                                            placeholder="0000 0000 0000 0000"
+                                            placeholderTextColor={colors.textSecondary}
+                                            maxLength={19}
+                                            value={value}
+                                            onChangeText={handleCardNumberChange}
+                                            accessibilityLabel="Número de tarjeta"
+                                        />
+                                    )}
                                 />
-                                {renderFieldError(fieldErrors.cardNumber)}
+                                {renderFieldError(errors.cardNumber?.message)}
                             </View>
 
                             <View style={styles.row}>
                                 <View style={[styles.inputGroup, { flex: 1, marginRight: 10 }]}>
                                     <Text style={[styles.label, { color: colors.textPrimary }]}>Expiración</Text>
-                                    <TextInput 
-                                        style={[
-                                            styles.input,
-                                            {
-                                                backgroundColor: colors.cardBackground,
-                                                borderColor: fieldErrors.expiration ? colors.error : colors.border,
-                                                borderWidth: fieldErrors.expiration ? 1.5 : 1,
-                                                color: colors.textPrimary
-                                            }
-                                        ]}
-                                        keyboardType="number-pad"
-                                        placeholder="MM/YY"
-                                        placeholderTextColor={colors.textSecondary}
-                                        maxLength={5}
-                                        value={expiration}
-                                        onChangeText={handleExpirationChange}
+                                    <Controller
+                                        control={control}
+                                        name="expiration"
+                                        render={({ field: { value } }) => (
+                                            <TextInput 
+                                                ref={expirationInputRef}
+                                                style={[
+                                                    styles.input,
+                                                    {
+                                                        backgroundColor: colors.cardBackground,
+                                                        borderColor: errors.expiration ? colors.error : colors.border,
+                                                        borderWidth: errors.expiration ? 1.5 : 1,
+                                                        color: colors.textPrimary
+                                                    }
+                                                ]}
+                                                keyboardType="number-pad"
+                                                placeholder="MM/YY"
+                                                placeholderTextColor={colors.textSecondary}
+                                                maxLength={5}
+                                                value={value}
+                                                onChangeText={handleExpirationChange}
+                                                accessibilityLabel="Fecha de expiración"
+                                            />
+                                        )}
                                     />
-                                    {renderFieldError(fieldErrors.expiration)}
+                                    {renderFieldError(errors.expiration?.message)}
                                 </View>
                                 <View style={[styles.inputGroup, { flex: 1, marginLeft: 10 }]}>
                                     <Text style={[styles.label, { color: colors.textPrimary }]}>CVC</Text>
-                                    <TextInput 
-                                        style={[
-                                            styles.input,
-                                            {
-                                                backgroundColor: colors.cardBackground,
-                                                borderColor: fieldErrors.cvc ? colors.error : colors.border,
-                                                borderWidth: fieldErrors.cvc ? 1.5 : 1,
-                                                color: colors.textPrimary
-                                            }
-                                        ]}
-                                        keyboardType="number-pad"
-                                        placeholder="123"
-                                        placeholderTextColor={colors.textSecondary}
-                                        secureTextEntry
-                                        maxLength={4}
-                                        value={cvc}
-                                        onChangeText={(t) => {
-                                            setCvc(t.replace(/\D/g, ''));
-                                            clearFieldError('cvc');
-                                        }}
+                                    <Controller
+                                        control={control}
+                                        name="cvc"
+                                        render={({ field: { value, onChange } }) => (
+                                            <TextInput 
+                                                ref={cvcInputRef}
+                                                style={[
+                                                    styles.input,
+                                                    {
+                                                        backgroundColor: colors.cardBackground,
+                                                        borderColor: errors.cvc ? colors.error : colors.border,
+                                                        borderWidth: errors.cvc ? 1.5 : 1,
+                                                        color: colors.textPrimary
+                                                    }
+                                                ]}
+                                                keyboardType="number-pad"
+                                                placeholder="123"
+                                                placeholderTextColor={colors.textSecondary}
+                                                secureTextEntry
+                                                maxLength={4}
+                                                value={value}
+                                                onChangeText={(t) => {
+                                                    onChange(t.replace(/\D/g, ''));
+                                                    clearErrors('cvc');
+                                                }}
+                                                accessibilityLabel="Código de seguridad"
+                                            />
+                                        )}
                                     />
-                                    {renderFieldError(fieldErrors.cvc)}
+                                    {renderFieldError(errors.cvc?.message)}
                                 </View>
                             </View>
 
                             <View style={styles.inputGroup}>
                                 <Text style={[styles.label, { color: colors.textPrimary }]}>Nombre del Titular</Text>
-                                <TextInput 
-                                    style={[
-                                        styles.input,
-                                        {
-                                            backgroundColor: colors.cardBackground,
-                                            borderColor: fieldErrors.cardholderName ? colors.error : colors.border,
-                                            borderWidth: fieldErrors.cardholderName ? 1.5 : 1,
-                                            color: colors.textPrimary
-                                        }
-                                    ]}
-                                    placeholder="Nombre y apellido como aparece en la tarjeta"
-                                    placeholderTextColor={colors.textSecondary}
-                                    autoCapitalize="words"
-                                    maxLength={100}
-                                    value={cardholderName}
-                                    onChangeText={(t) => {
-                                        setCardholderName(t);
-                                        clearFieldError('cardholderName');
-                                    }}
+                                <Controller
+                                    control={control}
+                                    name="cardholderName"
+                                    render={({ field: { value, onChange } }) => (
+                                        <TextInput 
+                                            ref={cardholderInputRef}
+                                            style={[
+                                                styles.input,
+                                                {
+                                                    backgroundColor: colors.cardBackground,
+                                                    borderColor: errors.cardholderName ? colors.error : colors.border,
+                                                    borderWidth: errors.cardholderName ? 1.5 : 1,
+                                                    color: colors.textPrimary
+                                                }
+                                            ]}
+                                            placeholder="Nombre y apellido como aparece en la tarjeta"
+                                            placeholderTextColor={colors.textSecondary}
+                                            autoCapitalize="words"
+                                            maxLength={100}
+                                            value={value}
+                                            onChangeText={(t) => {
+                                                onChange(t);
+                                                clearErrors('cardholderName');
+                                            }}
+                                            accessibilityLabel="Nombre del titular de la tarjeta"
+                                        />
+                                    )}
                                 />
-                                {renderFieldError(fieldErrors.cardholderName)}
+                                {renderFieldError(errors.cardholderName?.message)}
                             </View>
 
                             <View style={[styles.switchContainer, { backgroundColor: colors.cardBackground, borderColor: colors.border }]}>
@@ -610,6 +633,7 @@ export default function PaymentScreen({ navigation, route }: any) {
                                     thumbColor={saveCard ? colors.white : colors.backgroundSecondary}
                                     onValueChange={setSaveCard}
                                     value={saveCard}
+                                    accessibilityLabel="Guardar tarjeta para pagos futuros"
                                 />
                             </View>
                         </View>
@@ -620,6 +644,9 @@ export default function PaymentScreen({ navigation, route }: any) {
                     style={[styles.payButton, { backgroundColor: colors.buttonMain }, isLoading && { opacity: 0.7 }]} 
                     onPress={processPayment}
                     disabled={isLoading}
+                    accessibilityRole="button"
+                    accessibilityLabel={esRenta ? 'Pagar renta de forma segura' : 'Pagar de forma segura'}
+                    accessibilityState={{ disabled: isLoading, busy: isLoading }}
                 >
                     {isLoading ? (
                         <ActivityIndicator color={colors.buttonText} />
