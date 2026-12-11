@@ -8,7 +8,14 @@ import { MaterialCommunityIcons, FontAwesome, Ionicons } from '@expo/vector-icon
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useTheme } from '../context/ThemeContext';
-import { API_BASE_URL } from '../config';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { queryKeys } from '../query/keys';
+import {
+    crearTokenTarjetaMP,
+    eliminarTarjeta,
+    obtenerTarjetas,
+    procesarPago,
+} from '../services/api';
 import { SavedCard } from '../types/payments';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import type { FieldErrors } from 'react-hook-form';
@@ -16,6 +23,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { paymentSchema, type PaymentFormValues } from '../forms/schemas/payment';
 
 const MP_PUBLIC_KEY = process.env.EXPO_PUBLIC_MP_PUBLIC_KEY || "TEST-PUBLIC-KEY-REEMPLAZAR";
+const EMPTY_CARDS: SavedCard[] = [];
 
 export default function PaymentScreen({ navigation, route }: any) {
     const insets = useSafeAreaInsets();
@@ -31,14 +39,13 @@ export default function PaymentScreen({ navigation, route }: any) {
     
     const [saveCard, setSaveCard] = useState(false);
     
-    const [isLoading, setIsLoading] = useState(false);
     const [errorMessage, setErrorMessage] = useState('');
     const [successMessage, setSuccessMessage] = useState('');
+    const [userId, setUserId] = useState<string | null>(route.params?.userId ?? null);
+    const queryClient = useQueryClient();
 
     // Tarjetas guardadas
-    const [savedCards, setSavedCards] = useState<SavedCard[]>([]);
     const [selectedCard, setSelectedCard] = useState<SavedCard | null>(null);
-    const [loadingCards, setLoadingCards] = useState(true);
 
     const cardNumberInputRef = useRef<TextInput>(null);
     const expirationInputRef = useRef<TextInput>(null);
@@ -64,45 +71,76 @@ export default function PaymentScreen({ navigation, route }: any) {
         },
     });
 
-    const values = useWatch({ control });
-    const cardNumber = values.cardNumber ?? '';
-    const expiration = values.expiration ?? '';
-    const cvc = values.cvc ?? '';
-    const cardholderName = values.cardholderName ?? '';
-    const useNewCard = values.useNewCard ?? false;
+    const cardNumber = useWatch({ control, name: 'cardNumber' }) ?? '';
+    const expiration = useWatch({ control, name: 'expiration' }) ?? '';
+    const cvc = useWatch({ control, name: 'cvc' }) ?? '';
+    const cardholderName = useWatch({ control, name: 'cardholderName' }) ?? '';
+    const useNewCard = useWatch({ control, name: 'useNewCard' }) ?? false;
 
     useEffect(() => {
-        loadSavedCards();
-    }, []);
+        if (!userId) {
+            void AsyncStorage.getItem('userId').then(setUserId);
+        }
+    }, [userId]);
 
     const getAuthToken = async () => {
         return routeToken || (await AsyncStorage.getItem('token')) || '';
     };
 
-    const loadSavedCards = async () => {
-        try {
-            setLoadingCards(true);
-            const authToken = await getAuthToken();
-            const response = await fetch(`${API_BASE_URL}/payments/cards`, {
-                headers: { 'Authorization': `Bearer ${authToken}` }
-            });
-            const data = await response.json();
-            if (data.cards && data.cards.length > 0) {
-                setSavedCards(data.cards);
-                setSelectedCard(data.cards[0]);
+    const cardsQuery = useQuery({
+        queryKey: queryKeys.pagos.cards(userId ?? 'anonimo'),
+        queryFn: async () => obtenerTarjetas(await getAuthToken()),
+        enabled: Boolean(userId),
+    });
+    const savedCards = cardsQuery.data ?? EMPTY_CARDS;
+    const loadingCards = cardsQuery.isPending;
+
+    useEffect(() => {
+        if (!loadingCards) {
+            if (savedCards.length > 0) {
+                setSelectedCard((current) => current ?? savedCards[0]);
                 setValue('useNewCard', false);
             } else {
                 setValue('useNewCard', true);
             }
-        } catch (error) {
-            console.log("Error cargando tarjetas:", error);
-            setValue('useNewCard', true);
-        } finally {
-            setLoadingCards(false);
         }
-    };
+    }, [loadingCards, savedCards, setValue]);
 
-    const deleteCard = async (cardId: string) => {
+    const deleteCardMutation = useMutation({
+        mutationFn: async (cardId: string) => {
+            const authToken = await getAuthToken();
+            return eliminarTarjeta(cardId, authToken);
+        },
+        onMutate: async (cardId: string) => {
+            const cardsKey = queryKeys.pagos.cards(userId ?? 'anonimo');
+            await queryClient.cancelQueries({ queryKey: cardsKey });
+            const previousCards = queryClient.getQueryData<SavedCard[]>(cardsKey);
+            queryClient.setQueryData<SavedCard[]>(cardsKey, (cards = []) =>
+                cards.filter((card) => card.id !== cardId),
+            );
+            return { previousCards };
+        },
+        onError: (_error, _cardId, context) => {
+            if (context?.previousCards) {
+                queryClient.setQueryData(
+                    queryKeys.pagos.cards(userId ?? 'anonimo'),
+                    context.previousCards,
+                );
+            }
+            Alert.alert("Error", "No se pudo eliminar la tarjeta");
+        },
+        onSuccess: (_data, cardId) => {
+            if (selectedCard?.id === cardId) {
+                setSelectedCard(null);
+                setValue('useNewCard', true);
+            }
+        },
+        onSettled: () => {
+            queryClient.invalidateQueries({ queryKey: queryKeys.pagos.cards(userId ?? 'anonimo') });
+        },
+    });
+
+    const deleteCard = (cardId: string) => {
         Alert.alert(
             "Eliminar tarjeta",
             "¿Estás seguro de que quieres eliminar esta tarjeta guardada?",
@@ -111,22 +149,7 @@ export default function PaymentScreen({ navigation, route }: any) {
                 { 
                     text: "Eliminar", 
                     style: "destructive",
-                    onPress: async () => {
-                        try {
-                            const authToken = await getAuthToken();
-                            await fetch(`${API_BASE_URL}/payments/cards/${cardId}`, {
-                                method: 'DELETE',
-                                headers: { 'Authorization': `Bearer ${authToken}` }
-                            });
-                            setSavedCards(prev => prev.filter(c => c.id !== cardId));
-                            if (selectedCard?.id === cardId) {
-                                setSelectedCard(null);
-                                setValue('useNewCard', true);
-                            }
-                        } catch (error) {
-                            Alert.alert("Error", "No se pudo eliminar la tarjeta");
-                        }
-                    }
+                    onPress: () => deleteCardMutation.mutate(cardId),
                 }
             ]
         );
@@ -186,18 +209,8 @@ export default function PaymentScreen({ navigation, route }: any) {
     
     const currentCardStyle = cardStyles[cardType as keyof typeof cardStyles];
 
-    const onSubmit = async (values: PaymentFormValues) => {
-        setErrorMessage('');
-        setSuccessMessage('');
-
-        if (!values.useNewCard && !selectedCard) {
-            setErrorMessage("Selecciona una tarjeta para pagar.");
-            return;
-        }
-
-        setIsLoading(true);
-
-        try {
+    const pagoMutation = useMutation({
+        mutationFn: async (values: PaymentFormValues) => {
             let cardToken: string;
             let paymentMethodId: string;
             let issuerId: string | undefined;
@@ -206,40 +219,22 @@ export default function PaymentScreen({ navigation, route }: any) {
                 const expirationMonth = values.expiration.split('/')[0];
                 const expirationYear = "20" + values.expiration.split('/')[1];
 
-                const tokenResponse = await fetch(`https://api.mercadopago.com/v1/card_tokens?public_key=${MP_PUBLIC_KEY}`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        card_number: values.cardNumber.replace(/\s/g, ''),
-                        expiration_month: parseInt(expirationMonth, 10),
-                        expiration_year: parseInt(expirationYear, 10),
-                        security_code: values.cvc,
-                        cardholder: { name: values.cardholderName.trim() }
-                    })
+                const tokenData = await crearTokenTarjetaMP(MP_PUBLIC_KEY, {
+                    card_number: values.cardNumber.replace(/\s/g, ''),
+                    expiration_month: parseInt(expirationMonth, 10),
+                    expiration_year: parseInt(expirationYear, 10),
+                    security_code: values.cvc,
+                    cardholder: { name: values.cardholderName.trim() }
                 });
-
-                const tokenData = await tokenResponse.json();
-                if (!tokenResponse.ok) {
-                    throw new Error(tokenData.message || "Error validando la tarjeta con Mercado Pago. Revisa los datos.");
-                }
 
                 cardToken = tokenData.id;
                 paymentMethodId = getPaymentMethodId(values.cardNumber);
                 issuerId = tokenData.issuer_id ? String(tokenData.issuer_id) : undefined;
             } else {
-                const tokenResponse = await fetch(`https://api.mercadopago.com/v1/card_tokens?public_key=${MP_PUBLIC_KEY}`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        card_id: selectedCard!.id,
-                        security_code: values.cvc
-                    })
+                const tokenData = await crearTokenTarjetaMP(MP_PUBLIC_KEY, {
+                    card_id: selectedCard!.id,
+                    security_code: values.cvc
                 });
-
-                const tokenData = await tokenResponse.json();
-                if (!tokenResponse.ok) {
-                    throw new Error(tokenData.message || "Error al procesar la tarjeta guardada con Mercado Pago.");
-                }
 
                 cardToken = tokenData.id;
                 paymentMethodId = selectedCard!.payment_method.id;
@@ -247,40 +242,37 @@ export default function PaymentScreen({ navigation, route }: any) {
             }
 
             const authToken = await getAuthToken();
-
-            const backendResponse = await fetch(`${API_BASE_URL}/payments/process`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${authToken}`
-                },
-                body: JSON.stringify({
-                    token: cardToken,
-                    payment_method_id: paymentMethodId,
-                    id_inmueble: Number(id_inmueble),
-                    installments: 1,
-                    saveCard: values.useNewCard ? saveCard : false,
-                    issuer_id: issuerId
-                })
-            });
-
-            const backendData = await backendResponse.json();
-
-            if (!backendResponse.ok) {
-                throw new Error(backendData.error || backendData.detail || "Error al procesar el pago");
-            }
-
+            return procesarPago({
+                token: cardToken,
+                payment_method_id: paymentMethodId,
+                id_inmueble: Number(id_inmueble),
+                installments: 1,
+                saveCard: values.useNewCard ? saveCard : false,
+                issuer_id: issuerId
+            }, authToken);
+        },
+        onSuccess: () => {
             setSuccessMessage(`¡Has pagado la renta de ${titulo_inmueble} exitosamente!`);
-            
             setTimeout(() => {
                 navigation.goBack();
             }, 2000);
-
-        } catch (error: any) {
+        },
+        onError: (error: any) => {
             setErrorMessage(error.message || "Ocurrió un error");
-        } finally {
-            setIsLoading(false);
+        },
+    });
+    const isLoading = pagoMutation.isPending;
+
+    const onSubmit = (values: PaymentFormValues) => {
+        setErrorMessage('');
+        setSuccessMessage('');
+
+        if (!values.useNewCard && !selectedCard) {
+            setErrorMessage("Selecciona una tarjeta para pagar.");
+            return;
         }
+
+        pagoMutation.mutate(values);
     };
 
     const onInvalid = (formErrors: FieldErrors<PaymentFormValues>) => {

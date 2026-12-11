@@ -7,5 +7,6 @@ export function usePerfil(userId?: string | null, token?: string) {
         queryKey: queryKeys.perfil.detail(userId ?? 'anonimo'),
         enabled: Boolean(userId),
         queryFn: () => obtenerPerfil(userId as string, token),
+        select: (data: any) => ({ ...data, rating: Number(data?.rating) || 0 }),
     });
 }

@@ -25,7 +25,7 @@ export interface InputProps extends Omit<TextInputProps, 'style'> {
     inputStyle?: StyleProp<ViewStyle>;
 }
 
-export const Input = ({
+export const Input = React.forwardRef<TextInput, InputProps>(({
     label,
     error,
     helperText,
@@ -38,7 +38,7 @@ export const Input = ({
     onFocus,
     onBlur,
     ...rest
-}: InputProps) => {
+}, ref) => {
     const { colors } = useTheme();
     const reactId = useId();
     const inputId = id ?? reactId;
@@ -66,6 +66,7 @@ export const Input = ({
             )}
             <TextInput
                 {...rest}
+                ref={ref}
                 nativeID={inputId}
                 editable={editable}
                 accessibilityLabel={rest.accessibilityLabel ?? label}
@@ -106,7 +107,9 @@ export const Input = ({
             )}
         </View>
     );
-};
+});
+
+Input.displayName = 'Input';
 
 const styles = StyleSheet.create({
     container: {

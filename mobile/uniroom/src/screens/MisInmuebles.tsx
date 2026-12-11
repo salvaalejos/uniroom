@@ -139,6 +139,10 @@ const MisInmuebles = () => {
                 data={inmuebles}
                 keyExtractor={(item) => String(item.id_inmueble)}
                 showsVerticalScrollIndicator={false}
+                initialNumToRender={8}
+                maxToRenderPerBatch={8}
+                windowSize={5}
+                removeClippedSubviews={true}
                 contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 170 }}
                 onEndReached={cargarMas}
                 onEndReachedThreshold={0.4}

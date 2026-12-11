@@ -31,6 +31,7 @@ import { Controller, useForm, useWatch } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { calificacionSchema, type CalificacionFormValues } from "../forms/schemas/calificacion"
 import { DataStateView } from "../components/DataStateView"
+import { useWebModalA11y } from "../accessibility/useWebModalA11y"
 
 const { height: SCREEN_HEIGHT, width: SCREEN_WIDTH } = Dimensions.get("window")
 const ANFITRION = require("../default_images/anfi.jpg")
@@ -100,6 +101,9 @@ const HomeScreen = ({ navigation, route }: { navigation?: any; route?: any }) =>
     const media = rentaActual?.media || []
 
     const galeriaScrollRef = useRef<ScrollView>(null)
+    const galeriaRef = useRef<View | null>(null)
+
+    useWebModalA11y(galeriaVisible, () => setGaleriaVisible(false), galeriaRef)
 
     useEffect(() => {
         if (galeriaVisible) {
@@ -473,6 +477,7 @@ const HomeScreen = ({ navigation, route }: { navigation?: any; route?: any }) =>
                 onRequestClose={() => setGaleriaVisible(false)}
             >
                 <View
+                    ref={galeriaRef}
                     style={{ flex: 1, backgroundColor: palette.overlayStrong, justifyContent: "center" }}
                     accessibilityViewIsModal
                 >

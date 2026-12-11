@@ -14,13 +14,13 @@ import { Ionicons } from '@expo/vector-icons';
 import { Controller, useForm } from 'react-hook-form';
 import type { FieldErrors } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { useMutation } from '@tanstack/react-query';
 import { useTheme } from '../context/ThemeContext';
 import ThemeToggleButton from '../components/ThemeToggleButton';
-import { API_BASE_URL } from '../config';
+import { solicitarRecuperacionPassword } from '../services/api';
 import { forgotPasswordSchema, type ForgotPasswordFormValues } from '../forms/schemas/forgotPassword';
 
 export default function ForgotPasswordScreen({ navigation }: any) {
-    const [isLoading, setIsLoading] = useState(false);
     const [isFocused, setIsFocused] = useState(false);
     const emailInputRef = useRef<TextInput>(null);
 
@@ -37,34 +37,23 @@ export default function ForgotPasswordScreen({ navigation }: any) {
         defaultValues: { email: '' },
     });
 
-    const onSubmit = async (values: ForgotPasswordFormValues) => {
-        const cleanEmail = values.email.trim().toLowerCase();
-        setIsLoading(true);
-
-        try {
-            const response = await fetch(`${API_BASE_URL}/auth/forgot-password-otp`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify({ email: cleanEmail })
-            });
-
-            const payload = await response.json().catch(() => ({}));
-
-            if (!response.ok) {
-                throw new Error(payload?.error ?? 'Error al enviar el código de recuperación.');
-            }
-
-            navigation.navigate('ResetPassword', { email: cleanEmail });
-        } catch (error: any) {
+    const forgotPasswordMutation = useMutation({
+        mutationFn: (email: string) => solicitarRecuperacionPassword(email),
+        onSuccess: (_data, email) => {
+            navigation.navigate('ResetPassword', { email });
+        },
+        onError: (error: any) => {
             setError('email', {
                 type: 'server',
                 message: error?.message ?? 'Ocurrió un error de conexión.',
             });
-        } finally {
-            setIsLoading(false);
-        }
+        },
+    });
+    const isLoading = forgotPasswordMutation.isPending;
+
+    const onSubmit = (values: ForgotPasswordFormValues) => {
+        const cleanEmail = values.email.trim().toLowerCase();
+        forgotPasswordMutation.mutate(cleanEmail);
     };
 
     const onInvalid = (formErrors: FieldErrors<ForgotPasswordFormValues>) => {

@@ -146,6 +146,10 @@ export default function CalendarScreen() {
       <FlatList
         data={citas}
         keyExtractor={(item) => item.id_cita}
+        initialNumToRender={8}
+        maxToRenderPerBatch={8}
+        windowSize={5}
+        removeClippedSubviews={true}
         renderItem={({ item }) => (
           <CitaCard
             cita={item}

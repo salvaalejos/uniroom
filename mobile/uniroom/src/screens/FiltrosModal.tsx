@@ -1,5 +1,5 @@
 import { palette } from '../theme/palette';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, ScrollView, TextInput, Modal, Dimensions, Platform } from 'react-native';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -13,6 +13,7 @@ import Animated, {
 import { useTheme } from '../context/ThemeContext';
 import { useMotionConfig } from '../hooks/useMotionConfig';
 import { AnimatedPressable } from '../components/motion/AnimatedPressable';
+import { useWebModalA11y } from '../accessibility/useWebModalA11y';
 import {
     filtrosInmuebleDefaultValues,
     filtrosInmuebleSchema,
@@ -58,6 +59,11 @@ const getInitialValues = (initialFilters?: any): FiltrosInmuebleFormValues => ({
 export default function FiltrosModal({ visible, onApply, onClose, initialFilters }: any) {
     const [isPrecioFocused, setIsPrecioFocused] = useState(false);
     const [isDistanciaFocused, setIsDistanciaFocused] = useState(false);
+    const precioInputRef = useRef<TextInput>(null);
+    const distanciaInputRef = useRef<TextInput>(null);
+    const modalRef = useRef<View | null>(null);
+
+    useWebModalA11y(visible, onClose, modalRef);
 
     const { colors, isDark } = useTheme();
     const { reduceMotion, springSmooth, timingFast } = useMotionConfig();
@@ -102,18 +108,27 @@ export default function FiltrosModal({ visible, onApply, onClose, initialFilters
         transform: [{ translateY: reduceMotion ? 0 : sheetTranslateY.value }],
     }));
 
-    const handleApply = handleSubmit((values) => {
-        const distFinal = values.distanciaManual !== ''
-            ? parseFloat(values.distanciaManual)
-            : values.distanciaChip;
-        onApply({
-            precioMax: values.precioMax !== '' ? parseInt(values.precioMax, 10) : 99999,
-            distanciaMax: distFinal,
-            servicios: values.servicios,
-            restricciones: values.restricciones,
-            calificacionMin: values.calificacionMin,
-        });
-    });
+    const handleApply = handleSubmit(
+        (values) => {
+            const distFinal = values.distanciaManual !== ''
+                ? parseFloat(values.distanciaManual)
+                : values.distanciaChip;
+            onApply({
+                precioMax: values.precioMax !== '' ? parseInt(values.precioMax, 10) : 99999,
+                distanciaMax: distFinal,
+                servicios: values.servicios,
+                restricciones: values.restricciones,
+                calificacionMin: values.calificacionMin,
+            });
+        },
+        (formErrors) => {
+            if (formErrors.precioMax) {
+                precioInputRef.current?.focus();
+            } else if (formErrors.distanciaManual) {
+                distanciaInputRef.current?.focus();
+            }
+        },
+    );
 
     const toggleServicio = (servicio: string) => {
         const next = servicios.includes(servicio)
@@ -136,6 +151,7 @@ export default function FiltrosModal({ visible, onApply, onClose, initialFilters
                 accessibilityViewIsModal={true}
             >
                 <Animated.View
+                    ref={modalRef as any}
                     style={[
                         styles.container,
                         { backgroundColor: colors.background },
@@ -181,6 +197,7 @@ export default function FiltrosModal({ visible, onApply, onClose, initialFilters
                                 >
                                     <Text style={[styles.currencySymbol, { color: colors.textSecondary }]}>$</Text>
                                     <TextInput
+                                        ref={precioInputRef}
                                         style={[styles.input, { color: colors.textPrimary }]}
                                         placeholder="Ej: 4500"
                                         accessibilityLabel="Precio máximo en pesos mexicanos"
@@ -247,6 +264,7 @@ export default function FiltrosModal({ visible, onApply, onClose, initialFilters
                                 name="distanciaManual"
                                 render={({ field: { onBlur, onChange, value } }) => (
                                     <TextInput
+                                        ref={distanciaInputRef}
                                         style={[
                                             styles.inputManual,
                                             {

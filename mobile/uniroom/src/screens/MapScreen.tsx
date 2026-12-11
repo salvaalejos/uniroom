@@ -129,7 +129,12 @@ export default function MapScreen({ route, navigation }: any) {
     });
   }, []);
 
-  const { data: rawInmuebles = [], isLoading: cargando } = useInmueblesMapa(filtrosActivos);
+  const {
+    data: rawInmuebles = [],
+    isLoading: cargando,
+    isError: errorInmuebles,
+    refetch: refetchInmuebles,
+  } = useInmueblesMapa(filtrosActivos);
   const inmuebles = useMemo(
     () => transformInmuebles(Array.isArray(rawInmuebles) ? rawInmuebles : []),
     [rawInmuebles]
@@ -255,6 +260,25 @@ export default function MapScreen({ route, navigation }: any) {
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <StatusBar barStyle={isDark ? "light-content" : "dark-content"} backgroundColor={colors.cardBackground} />
+
+      {errorInmuebles ? (
+        <View
+          style={[styles.mapErrorBanner, { backgroundColor: colors.cardBackground, borderColor: colors.error }]}
+          accessibilityLiveRegion="assertive"
+        >
+          <MaterialCommunityIcons name="wifi-off" size={20} color={colors.error} />
+          <Text style={[styles.mapErrorText, { color: colors.textPrimary }]}>
+            No se pudieron cargar los inmuebles.
+          </Text>
+          <TouchableOpacity
+            onPress={() => { void refetchInmuebles(); }}
+            accessibilityRole="button"
+            accessibilityLabel="Reintentar cargar inmuebles"
+          >
+            <Text style={[styles.mapErrorAction, { color: colors.buttonMain }]}>Reintentar</Text>
+          </TouchableOpacity>
+        </View>
+      ) : null}
 
       {/* Navbar Superior Mejorada para Estudiante */}
       <FadeInView
@@ -550,6 +574,23 @@ const styles = StyleSheet.create({
   },
   map: { flex: 1, width: '100%', height: '100%' },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  mapErrorBanner: {
+    position: 'absolute',
+    left: 16,
+    right: 16,
+    top: 96,
+    zIndex: 30,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+    elevation: 6,
+  },
+  mapErrorText: { flex: 1, fontSize: 13, fontWeight: '600' },
+  mapErrorAction: { fontSize: 13, fontWeight: '700' },
   textoCarga: { marginTop: 15, fontSize: 16, fontWeight: '500' },
   pin: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, borderWidth: 1.5, shadowColor: palette.black, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.3, shadowRadius: 3, elevation: 5 },
   pinText: { fontWeight: 'bold', fontSize: 13 },

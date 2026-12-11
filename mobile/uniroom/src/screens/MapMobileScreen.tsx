@@ -455,6 +455,10 @@ export default function MapScreen() {
             data={allRoutes}
             keyExtractor={(item) => item.id.toString()}
             showsVerticalScrollIndicator={false}
+            initialNumToRender={8}
+            maxToRenderPerBatch={8}
+            windowSize={5}
+            removeClippedSubviews={true}
             renderItem={({ item }) => {
               const isActive = activeRoutes.some((r) => r.id === item.id);
               const estimatedTime = routesTime[item.id];

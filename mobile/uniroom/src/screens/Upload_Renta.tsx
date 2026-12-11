@@ -1,5 +1,5 @@
 import { palette } from '../theme/palette';
-import { ScrollView, Text, View, StyleSheet, Image, TouchableOpacity, Modal, Dimensions, Alert, ActivityIndicator, Platform, PanResponder, KeyboardAvoidingView } from 'react-native'
+import { ScrollView, Text, View, StyleSheet, Image, TouchableOpacity, Modal, Dimensions, Alert, ActivityIndicator, Platform, PanResponder, KeyboardAvoidingView, TextInput } from 'react-native'
 import { useState, useRef, useEffect } from 'react'
 import * as ImagePicker from 'expo-image-picker'
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons'
@@ -26,6 +26,7 @@ import {
     type UploadRentaFormValues,
 } from '../forms/schemas/uploadRenta'
 import { Button, Input } from '../ui'
+import { queryKeys } from '../query/keys'
 
 const MAPBOX_TOKEN = process.env.EXPO_PUBLIC_MAPBOX_TOKEN
 Mapbox.setAccessToken(MAPBOX_TOKEN!)
@@ -89,6 +90,11 @@ const Lessor_Renthouse = () => {
         longitude: -101.185483 
     })
     const [scrollEnabled, setScrollEnabled] = useState(true)
+    const scrollRef = useRef<ScrollView>(null)
+    const tituloInputRef = useRef<TextInput>(null)
+    const ubicacionInputRef = useRef<TextInput>(null)
+    const precioInputRef = useRef<TextInput>(null)
+    const descripcionInputRef = useRef<TextInput>(null)
 
     const mapPanResponder = useRef(
         PanResponder.create({
@@ -437,8 +443,7 @@ const Lessor_Renthouse = () => {
             return { data, esEdicionReal };
         },
         onSuccess: ({ esEdicionReal }) => {
-            queryClient.invalidateQueries({ queryKey: ['misInmuebles'] });
-            queryClient.invalidateQueries({ queryKey: ['inmuebles'] });
+            queryClient.invalidateQueries({ queryKey: queryKeys.inmuebles.all });
             showAlert({ title: 'Éxito', message: esEdicionReal ? 'Actualizado correctamente' : 'Registrado correctamente', type: 'success' });
             navigation.goBack();
         },
@@ -466,7 +471,13 @@ const Lessor_Renthouse = () => {
 
     const publicar = handleSubmit(
         () => guardarMutation.mutate(),
-        () => {
+        (formErrors) => {
+            if (formErrors.titulo) tituloInputRef.current?.focus();
+            else if (formErrors.ubicacion) ubicacionInputRef.current?.focus();
+            else if (formErrors.precio) precioInputRef.current?.focus();
+            else if (formErrors.descripcion) descripcionInputRef.current?.focus();
+            else scrollRef.current?.scrollTo({ y: 0, animated: true });
+
             showAlert({
                 title: 'Revisa los campos marcados',
                 message: 'Algunos campos obligatorios tienen errores (marcados en rojo).',
@@ -490,6 +501,7 @@ const Lessor_Renthouse = () => {
             </TouchableOpacity>
 
             <ScrollView 
+                ref={scrollRef}
                 style={[styles.background, { backgroundColor: colors.background }]} 
                 contentContainerStyle={{ paddingBottom: 120, paddingTop: insets.top + 70 }}
                 scrollEnabled={scrollEnabled}
@@ -552,6 +564,7 @@ const Lessor_Renthouse = () => {
                         name="titulo"
                         render={({ field: { onBlur, onChange, value } }) => (
                             <Input
+                                ref={tituloInputRef}
                                 value={value}
                                 onChangeText={onChange}
                                 onBlur={onBlur}
@@ -664,6 +677,7 @@ const Lessor_Renthouse = () => {
                         name="ubicacion"
                         render={({ field: { onBlur, onChange, value } }) => (
                             <Input
+                                ref={ubicacionInputRef}
                                 value={value}
                                 onChangeText={onChange}
                                 onBlur={onBlur}
@@ -684,6 +698,7 @@ const Lessor_Renthouse = () => {
                         name="precio"
                         render={({ field: { onBlur, onChange, value } }) => (
                             <Input
+                                ref={precioInputRef}
                                 value={value}
                                 onChangeText={(text) => onChange(text.replace(/[^0-9]/g, ''))}
                                 onBlur={onBlur}
@@ -706,6 +721,7 @@ const Lessor_Renthouse = () => {
                         name="descripcion"
                         render={({ field: { onBlur, onChange, value } }) => (
                             <Input
+                                ref={descripcionInputRef}
                                 value={value}
                                 onChangeText={onChange}
                                 onBlur={onBlur}

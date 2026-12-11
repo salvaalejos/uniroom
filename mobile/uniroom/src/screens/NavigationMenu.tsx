@@ -36,7 +36,7 @@ import AgendarCita from "./AgendarCita";
 import MisInmuebles from "./MisInmuebles"
 import Upload_Renta from "./Upload_Renta"
 import HistorialPagosArrendador from "./HistorialPagosArrendador";
-import { obtenerPerfil } from '../services/api';
+import { usePerfil } from '../features/perfil/hooks/usePerfil';
 
 const InmuebleStack = createStackNavigator()
 
@@ -312,26 +312,17 @@ const TabButton = (props: any) => {
 const Tab = createBottomTabNavigator()
 
 export default function NavigationMenu({ route }: any) {
-    const [userData, setUserData] = useState<any>(null)
-    const [isLoading, setIsLoading] = useState(true)
+    const [sessionReady, setSessionReady] = useState(false)
     const { colors } = useTheme();
     const [session, setSession] = useState<{userId: string | null, token: string | null}>({
         userId: route.params?.userId || null,
         token: route.params?.token || null
     })
 
-    const getUserData = async (uid: string, tk: string) => {
-            try {
-                setIsLoading(true);
-                const data = await obtenerPerfil(uid, tk);
-                setUserData(data);
-            } catch (error) {
-                console.error("Error en fetch:", error);
-            } finally {
-                setIsLoading(false);
-            }
-        };
-
+    const { data: userData, isLoading } = usePerfil(
+        session.userId,
+        session.token ?? undefined,
+    );
     const { refreshUnreadCount } = useNotifications();
 
     useEffect(() => {
@@ -346,18 +337,16 @@ export default function NavigationMenu({ route }: any) {
             }
 
             if (uid && tk) {
-                getUserData(uid, tk);
                 refreshUnreadCount(); // Cargar contador inicial
-            } else {
-                setIsLoading(false);
             }
+            setSessionReady(true);
         };
         
         loadSession();
     }, [session.userId]);
 
     // Solo mostramos el spinner si NO tenemos datos del usuario aún.
-    if (isLoading && !userData) {
+    if ((!sessionReady || isLoading) && !userData) {
         return (
             <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: colors.background }}>
                 <ActivityIndicator size="large" color={colors.buttonMain} />

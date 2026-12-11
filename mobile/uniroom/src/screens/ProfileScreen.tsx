@@ -25,6 +25,7 @@ import { AnimatedPressable } from '../components/motion/AnimatedPressable';
 import { usePerfil } from '../features/perfil/hooks/usePerfil';
 import { queryKeys } from '../query/keys';
 import { obtenerTarjetas, eliminarTarjeta, obtenerTransacciones } from '../services/api';
+import { announceError, announceSuccess } from '../accessibility/announce';
 
 export default function ProfileScreen({ navigation, route }: any) {
     const [showTransactions, setShowTransactions] = useState(false);
@@ -72,12 +73,31 @@ export default function ProfileScreen({ navigation, route }: any) {
 
     const deleteCardMutation = useMutation({
         mutationFn: (cardId: string) => eliminarTarjeta(cardId, token),
+        onMutate: async (cardId: string) => {
+            const cardsKey = queryKeys.pagos.cards(userId);
+            await queryClient.cancelQueries({ queryKey: cardsKey });
+            const previousCards = queryClient.getQueryData<any[]>(cardsKey);
+            queryClient.setQueryData<any[]>(cardsKey, (cards = []) =>
+                cards.filter((card) => card.id !== cardId),
+            );
+            return { previousCards };
+        },
+        onError: (_error, _cardId, context) => {
+            if (context?.previousCards) {
+                queryClient.setQueryData(
+                    queryKeys.pagos.cards(userId),
+                    context.previousCards,
+                );
+            }
+            announceError("No se pudo eliminar la tarjeta.");
+            Alert.alert("Error", "No se pudo eliminar la tarjeta");
+        },
         onSuccess: () => {
+            announceSuccess("Tarjeta eliminada correctamente.");
+        },
+        onSettled: () => {
             queryClient.invalidateQueries({ queryKey: queryKeys.pagos.cards(userId) });
         },
-        onError: () => {
-            Alert.alert("Error", "No se pudo eliminar la tarjeta");
-        }
     });
 
     const deleteCard = (cardId: string) => {

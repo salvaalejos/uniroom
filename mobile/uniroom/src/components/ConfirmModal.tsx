@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, Modal, ActivityIndicator } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import Animated, {
@@ -10,6 +10,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useTheme } from '../context/ThemeContext';
 import { useMotionConfig } from '../hooks/useMotionConfig';
+import { useWebModalA11y } from '../accessibility/useWebModalA11y';
 import { AnimatedPressable } from './motion/AnimatedPressable';
 import { Button } from '../ui/Button';
 import { fonts, radius } from '../ui/tokens';
@@ -50,6 +51,9 @@ export const ConfirmModal = ({
 }: ConfirmModalProps) => {
     const { colors } = useTheme();
     const { reduceMotion, springSmooth, springBouncy, timingFast } = useMotionConfig();
+    const cardRef = useRef<View | null>(null);
+
+    useWebModalA11y(visible, onSecondaryPress, cardRef);
 
     const mainColor = primaryButtonColor || colors.buttonMain;
     const bgIconColor = iconBackgroundColor || mainColor;
@@ -111,6 +115,7 @@ export const ConfirmModal = ({
                 accessibilityLiveRegion="polite"
             >
                 <Animated.View
+                    ref={cardRef as any}
                     style={[
                         styles.modalCard,
                         { backgroundColor: colors.cardElevated, shadowColor: colors.shadow },

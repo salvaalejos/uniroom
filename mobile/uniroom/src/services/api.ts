@@ -178,6 +178,35 @@ export const eliminarInmuebleApi = (id: number) =>
 export const obtenerInmueble = (id: number) =>
   apiRequest(`/inmuebles/${id}`);
 
+export const solicitarRecuperacionPassword = (email: string) =>
+  apiRequest('/auth/forgot-password-otp', {
+    method: 'POST',
+    body: JSON.stringify({ email }),
+  });
+
+export const crearTokenTarjetaMP = async (publicKey: string, data: Record<string, unknown>) => {
+  const response = await fetch(
+    `https://api.mercadopago.com/v1/card_tokens?public_key=${encodeURIComponent(publicKey)}`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    },
+  );
+  const tokenData = await response.json();
+  if (!response.ok) {
+    throw new Error(tokenData.message || 'Error validando la tarjeta con Mercado Pago.');
+  }
+  return tokenData;
+};
+
+export const procesarPago = (data: Record<string, unknown>, token?: string) =>
+  apiRequest('/payments/process', {
+    method: 'POST',
+    body: JSON.stringify(data),
+    ...authOptions(token),
+  });
+
 export const obtenerInmueblesMapa = (filtrosActivos: any) => {
   let url = '/inmuebles';
   if (filtrosActivos) {

@@ -115,6 +115,10 @@ export default function HistorialPagosArrendador({ navigation }: any) {
       <FlatList
         data={transacciones}
         keyExtractor={(item) => item.id_transaccion.toString()}
+        initialNumToRender={8}
+        maxToRenderPerBatch={8}
+        windowSize={5}
+        removeClippedSubviews={true}
         contentContainerStyle={{ padding: 16 }}
         onEndReached={cargarMas}
         onEndReachedThreshold={0.4}

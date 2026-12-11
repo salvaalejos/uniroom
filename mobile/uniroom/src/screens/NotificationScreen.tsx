@@ -1,5 +1,5 @@
 import { palette } from '../theme/palette';
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useMemo } from "react";
 import { GestureHandlerRootView, Swipeable } from 'react-native-gesture-handler';
 import { 
   View, Text, FlatList, StyleSheet, TouchableOpacity, Modal, SafeAreaView, TextInput, Alert, ScrollView, RefreshControl, Image, Platform, ActivityIndicator
@@ -24,6 +24,8 @@ import { useTheme } from '../context/ThemeContext';
 import { API_BASE_URL as BACKEND_URL } from '../config';
 import { Notificacion, ContactoType } from '../types/notifications';
 import { useNotificaciones } from '../features/notificaciones/hooks/useNotificaciones';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { queryKeys } from '../query/keys';
 import { useActualizarEstadoCita, useCancelarCita, useDecisionRenta, useMarcarCitaRealizada } from '../features/citas/hooks/useCitasMutations';
 import { useCrearCalificacionEstudiante } from '../features/calificaciones/hooks/useCrearCalificacion';
 import { useWebModalA11y } from '../accessibility/useWebModalA11y';
@@ -54,8 +56,8 @@ const mapNotificacion = (notif: any): Notificacion => {
 
 export default function NotificationScreen() {
   const navigation = useNavigation<any>();
+  const queryClient = useQueryClient();
   // --- ESTADOS ---
-  const [notificaciones, setNotificaciones] = useState<Notificacion[]>([]);
   const [notificacionSeleccionada, setNotificacionSeleccionada] = useState<Notificacion | null>(null);
   const { refreshUnreadCount } = useNotifications();
   const { colors, isDark } = useTheme();
@@ -65,7 +67,7 @@ export default function NotificationScreen() {
 
   const [modalVisible, setModalVisible] = useState(false);
   const [modalFormularioVisible, setModalFormularioVisible] = useState(false);
-  const [contactos, setContactos] = useState<ContactoType[]>([]);
+  const [tooltip, setTooltip] = useState({ visible: false, message: "" });
 
   const {
     control: reporteControl,
@@ -82,8 +84,6 @@ export default function NotificationScreen() {
   // Nuevos estados para calificación de estudiante
   const [modalCalificarEstudianteVisible, setModalCalificarEstudianteVisible] = useState(false);
   const [estudianteACalificar, setEstudianteACalificar] = useState<{ id: string; nombre: string } | null>(null);
-  const [enviandoCalificacion, setEnviandoCalificacion] = useState(false);
-  const [procesandoAccion, setProcesandoAccion] = useState(false);
   const [ratingEstudianteMap, setRatingEstudianteMap] = useState<Record<string, number>>({});
 
   const {
@@ -109,12 +109,113 @@ export default function NotificationScreen() {
   const [citasLeidas, setCitasLeidas] = useState<string[]>([]);
 
   const notifsQuery = useNotificaciones(userId);
+  const notificaciones = useMemo(
+    () => (notifsQuery.data?.pages ?? []).flatMap((page) =>
+      page.items.map(mapNotificacion),
+    ),
+    [notifsQuery.data],
+  );
+
+  const contactosQuery = useQuery({
+    queryKey: queryKeys.notificaciones.contactos(userId || 'anonimo'),
+    queryFn: () => obtenerContactosNotificacion(userId),
+    enabled: Boolean(userId),
+    select: (data: any) => (Array.isArray(data) ? data : []) as ContactoType[],
+  });
+  const contactos = contactosQuery.data ?? [];
 
   const actualizarEstadoMutation = useActualizarEstadoCita();
   const cancelarCitaMutation = useCancelarCita();
   const decisionMutation = useDecisionRenta();
   const marcarRealizadaMutation = useMarcarCitaRealizada();
   const calificarMutation = useCrearCalificacionEstudiante();
+  const procesandoAccion =
+    actualizarEstadoMutation.isPending ||
+    cancelarCitaMutation.isPending ||
+    decisionMutation.isPending ||
+    marcarRealizadaMutation.isPending;
+  const enviandoCalificacion = calificarMutation.isPending;
+
+  const invalidarNotificaciones = () =>
+    queryClient.invalidateQueries({ queryKey: queryKeys.notificaciones.all });
+
+  const marcarVistaMutation = useMutation({
+    mutationFn: marcarNotificacionVista,
+    onSuccess: () => { void invalidarNotificaciones(); },
+  });
+
+  const crearReporteMutation = useMutation({
+    mutationFn: async (values: ReporteFormValues) => {
+      const userName = (await AsyncStorage.getItem('userName')) || 'Usuario';
+      const notifCreada = await crearNotificacion({
+        usuario_id: values.destinatario,
+        titulo: values.titulo,
+        mensaje: values.mensaje,
+        tipo: 'REPORTE',
+        remitente_nombre: userName,
+      });
+      socketService.emit('enviar_mensaje', {
+        id: notifCreada.id,
+        usuario_id: values.destinatario,
+        destinatario_id: values.destinatario,
+        titulo: values.titulo,
+        mensaje: values.mensaje,
+        remitente_nombre: userName,
+        tipo: 'REPORTE',
+      });
+      return notifCreada;
+    },
+    onSuccess: () => {
+      Alert.alert('¡Enviado!', 'Tu mensaje ha sido enviado exitosamente.');
+      resetReporteForm();
+      setModalFormularioVisible(false);
+      void invalidarNotificaciones();
+    },
+    onError: () => {
+      Alert.alert('Error de conexión', 'No se pudo conectar con el servidor.');
+    },
+  });
+
+  const vaciarMutation = useMutation({
+    mutationFn: async (currentId: string) => {
+      const data = await eliminarNotificacionesVistas(currentId);
+      await ocultarCitasFinalizadas();
+      return data;
+    },
+    onSuccess: (data) => {
+      const cantidad = data?.count !== undefined ? data.count : '';
+      mostrarTooltip(`¡Bandeja limpia! ${cantidad} eliminados.`);
+      void invalidarNotificaciones();
+    },
+    onError: () => {
+      Alert.alert('Error de conexión', 'Revisa tu internet.');
+    },
+  });
+
+  const eliminarMutation = useMutation({
+    mutationFn: eliminarNotificacion,
+    onSuccess: () => { void invalidarNotificaciones(); },
+  });
+
+  const marcarTodoMutation = useMutation({
+    mutationFn: marcarTodasNotificacionesVistas,
+    onSuccess: async (data) => {
+      const idsCitasActuales = notificaciones
+        .filter((n) => n.datosExtra?.id_cita)
+        .map((n) => n.id);
+      if (idsCitasActuales.length > 0) {
+        const listaLeidasActualizada = [...new Set([...citasLeidas, ...idsCitasActuales])];
+        setCitasLeidas(listaLeidasActualizada);
+        await AsyncStorage.setItem('citas_leidas', JSON.stringify(listaLeidasActualizada));
+      }
+      const cantidad = data?.count !== undefined ? data.count : '';
+      mostrarTooltip(`¡Hecho! ${cantidad} marcados.`);
+      void invalidarNotificaciones();
+    },
+    onError: () => {
+      Alert.alert('Error de conexión', 'Asegúrate de tener internet.');
+    },
+  });
 
   const modalDetalleRef = useRef<View | null>(null);
   const modalFormularioRef = useRef<View | null>(null);
@@ -123,14 +224,6 @@ export default function NotificationScreen() {
   useWebModalA11y(modalVisible, () => setModalVisible(false), modalDetalleRef);
   useWebModalA11y(modalFormularioVisible, () => setModalFormularioVisible(false), modalFormularioRef);
   useWebModalA11y(modalCalificarEstudianteVisible, () => setModalCalificarEstudianteVisible(false), modalCalificarRef);
-
-  useEffect(() => {
-    if (notifsQuery.data) {
-      setNotificaciones(
-        notifsQuery.data.pages.flatMap((page) => page.items.map(mapNotificacion)),
-      );
-    }
-  }, [notifsQuery.data]);
 
   // --- INICIALIZACIÓN Y WEBSOCKETS ---
   useEffect(() => {
@@ -151,135 +244,45 @@ export default function NotificationScreen() {
       setUserRole(rol);
       
       socketService.connect(id, rol);
-      await cargarContactosReales(id);
     };
 
     init();
 
-    // Listeners existentes
-    socketService.on('mensaje_nuevo', (data) => {
-      const d = new Date(data.fecha || new Date());
-      const nuevaNotif: Notificacion = {
-        id: data.id.toString(),
-        tipo: data.tipo || 'REPORTE',
-        titulo: data.titulo,
-        mensaje: data.mensaje,
-        leida: false,
-        remitente: data.remitente_nombre,
-        remitenteFoto: data.remitente_foto,
-        fecha: `${d.getDate()}/${d.getMonth() + 1} ${d.getHours()}:${d.getMinutes().toString().padStart(2, '0')}`,
-        datosExtra: data,
-      };
-      setNotificaciones(prev => [nuevaNotif, ...prev]);
+    // Los eventos del socket invalidan la caché; la lista se deriva de TanStack Query.
+    const invalidarBandeja = () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.notificaciones.all });
       refreshUnreadCount();
+    };
+
+    socketService.on('mensaje_nuevo', invalidarBandeja);
+
+    socketService.on('solicitud_cita', () => {
+      if (userRoleRef.current === 'anfitrion') invalidarBandeja();
     });
 
-    socketService.on('solicitud_cita', (data) => {
-      if (userRoleRef.current === 'anfitrion') {
-        const d = new Date(data.fecha || new Date());
-        const nuevaNotif: Notificacion = {
-          id: data.id.toString(),
-          tipo: 'solicitud_cita',
-          titulo: 'Nueva solicitud de visita',
-          mensaje: data.mensaje,
-          leida: false,
-          remitente: data.estudianteNombre,
-          remitenteFoto: data.remitenteFoto,
-          fecha: `${d.getDate()}/${d.getMonth() + 1} ${d.getHours()}:${d.getMinutes().toString().padStart(2, '0')}`,
-          relacionado_a: data.id_cita || data.id, 
-          datosExtra: data,
-        };
-        setNotificaciones(prev => [nuevaNotif, ...prev]);
-        refreshUnreadCount();
-      }
+    socketService.on('respuesta_cita', () => {
+      if (userRoleRef.current === 'estudiante') invalidarBandeja();
     });
 
-    socketService.on('respuesta_cita', (data) => {
-      if (userRoleRef.current === 'estudiante') {
-        const d = new Date(data.fecha || new Date());
-        const nuevaNotif: Notificacion = {
-          id: data.id.toString(),
-          tipo: 'respuesta_cita',
-          titulo: data.aceptada ? 'Cita aceptada' : 'Cita rechazada',
-          mensaje: data.mensaje,
-          leida: false,
-          remitente: data.anfitrionNombre,
-          remitenteFoto: data.remitenteFoto,
-          fecha: `${d.getDate()}/${d.getMonth() + 1} ${d.getHours()}:${d.getMinutes().toString().padStart(2, '0')}`,
-          relacionado_a: data.id_cita || data.id, 
-          datosExtra: data,
-        };
-        setNotificaciones(prev => [nuevaNotif, ...prev]);
-        refreshUnreadCount();
-      }
+    socketService.on('decision_renta_pendiente', () => {
+      if (userRoleRef.current === 'anfitrion') invalidarBandeja();
     });
 
-    // Listener para decisión de renta pendiente (anfitrión)
-    socketService.on('decision_renta_pendiente', (data) => {
-      if (userRoleRef.current === 'anfitrion') {
-        const d = new Date(data.fecha || new Date());
-        const nuevaNotif: Notificacion = {
-          id: data.id.toString(),
-          tipo: 'decision_renta_pendiente',
-          titulo: 'Decisión de renta requerida',
-          mensaje: data.mensaje,
-          leida: false,
-          remitente: 'Sistema UniRoom',
-          remitenteFoto: data.remitenteFoto,
-          fecha: `${d.getDate()}/${d.getMonth() + 1} ${d.getHours()}:${d.getMinutes().toString().padStart(2, '0')}`,
-          relacionado_a: data.id_cita || data.id, 
-          datosExtra: data,
-        };
-        setNotificaciones(prev => [nuevaNotif, ...prev]);
-        refreshUnreadCount();
-      }
+    socketService.on('decision_renta', () => {
+      if (userRoleRef.current === 'estudiante') invalidarBandeja();
     });
 
-    // Listener para decisión de renta (estudiante)
-    socketService.on('decision_renta', (data) => {
-      if (userRoleRef.current === 'estudiante') {
-        const d = new Date(data.fecha || new Date());
-        const nuevaNotif: Notificacion = {
-          id: data.id.toString(),
-          tipo: 'decision_renta',
-          titulo: data.aceptada ? '¡Renta aprobada!' : 'Renta rechazada',
-          mensaje: data.mensaje,
-          leida: false,
-          remitente: data.anfitrionNombre,
-          remitenteFoto: data.remitenteFoto,
-          fecha: `${d.getDate()}/${d.getMonth() + 1} ${d.getHours()}:${d.getMinutes().toString().padStart(2, '0')}`,
-          relacionado_a: data.id_cita || data.id, 
-          datosExtra: data,
-        };
-        setNotificaciones(prev => [nuevaNotif, ...prev]);
-        refreshUnreadCount();
-      }
-    });
-
-    socketService.on('renta_confirmada_estudiante', (data) => {
+    socketService.on('renta_confirmada_estudiante', () => {
       if (userRoleRef.current === 'estudiante' && userIdRef.current) {
-        cargarContactosReales(userIdRef.current);
+        void queryClient.invalidateQueries({
+          queryKey: queryKeys.notificaciones.contactos(userIdRef.current),
+        });
       }
     });
 
-    // Listener para calificar estudiante (arrendador)
     socketService.on('calificar_estudiante', (data) => {
       if (userRoleRef.current === 'anfitrion') {
-        const nuevaNotif: Notificacion = {
-          id: `calif_${data.estudianteId}`,
-          tipo: 'calificar_estudiante',
-          titulo: 'Califica al estudiante',
-          mensaje: data.mensaje,
-          leida: false,
-          remitente: data.estudianteNombre,
-          fecha: new Date().toLocaleString(),
-          datosExtra: data,
-          relacionado_a: data.estudianteId,
-        };
-        setNotificaciones(prev => [nuevaNotif, ...prev]);
-        refreshUnreadCount();
-        
-        // Cargar rating del estudiante
+        invalidarBandeja();
         cargarRatingEstudiante(data.estudianteId);
       }
     });
@@ -295,15 +298,6 @@ export default function NotificationScreen() {
   }, []);
 
   // --- FUNCIONES DE CARGA DE DATOS ---
-  const cargarContactosReales = async (idActual: string) => {
-    try {
-      const datos = await obtenerContactosNotificacion(idActual);
-      setContactos(datos);
-    } catch (error) {
-      console.error("Error al cargar contactos reales:", error);
-    }
-  };
-
   const cargarTodo = async () => {
     await notifsQuery.refetch();
   };
@@ -317,7 +311,7 @@ export default function NotificationScreen() {
   const onRefresh = async () => {
     if (userId) {
       await cargarTodo();
-      await cargarContactosReales(userId);
+      await contactosQuery.refetch();
       await refreshUnreadCount();
     }
   };
@@ -325,7 +319,11 @@ export default function NotificationScreen() {
   // Cargar rating de estudiante
   const cargarRatingEstudiante = async (idEstudiante: string) => {
     try {
-      const response = await obtenerPerfil(idEstudiante);
+      const response = await queryClient.fetchQuery({
+        queryKey: queryKeys.perfil.detail(idEstudiante),
+        queryFn: () => obtenerPerfil(idEstudiante),
+        staleTime: 60_000,
+      });
       if (response && response.rating) {
         setRatingEstudianteMap(prev => ({ ...prev, [idEstudiante]: response.rating }));
       }
@@ -340,8 +338,6 @@ export default function NotificationScreen() {
     setModalVisible(true);
 
     if (!item.leida) {
-      setNotificaciones(prev => prev.map(n => n.id === item.id ? { ...n, leida: true } : n));
-      
       // Si es una cita, guardar estado de lectura localmente
       if (item.datosExtra?.id_cita) {
         const listaLeidasActualizada = [...new Set([...citasLeidas, item.id])];
@@ -350,9 +346,7 @@ export default function NotificationScreen() {
       }
 
       refreshUnreadCount();
-      try {
-        await marcarNotificacionVista(item.id);
-      } catch (e) { /* Ignorar si es una cita local */ }
+      marcarVistaMutation.mutate(item.id);
     }
 
     // Si es notificación para calificar estudiante, cargar datos
@@ -371,7 +365,6 @@ export default function NotificationScreen() {
       return;
     }
 
-    setEnviandoCalificacion(true);
     calificarMutation.mutate(
       {
         id_estudiante: estudianteACalificar.id,
@@ -389,7 +382,6 @@ export default function NotificationScreen() {
         onError: (error: any) => {
           Alert.alert("Error", error.message);
         },
-        onSettled: () => setEnviandoCalificacion(false),
       },
     );
   };
@@ -400,7 +392,6 @@ export default function NotificationScreen() {
     const citaId = notif.relacionado_a || notif.datosExtra?.id_cita || notif.id;
     if (!citaId || procesandoAccion) return;
 
-    setProcesandoAccion(true);
     actualizarEstadoMutation.mutate(
       { citaId, estado: aceptar ? 'ACEPTADA' : 'RECHAZADA', motivoRechazo },
       {
@@ -412,7 +403,6 @@ export default function NotificationScreen() {
         onError: (error: any) => {
           Alert.alert('Error', error.message);
         },
-        onSettled: () => setProcesandoAccion(false),
       },
     );
   };
@@ -431,7 +421,6 @@ export default function NotificationScreen() {
           text: 'Sí, cancelar',
           style: 'destructive',
           onPress: () => {
-            setProcesandoAccion(true);
             cancelarCitaMutation.mutate(citaId, {
               onSuccess: () => {
                 Alert.alert('Solicitud cancelada', 'Tu solicitud de cita pendiente ha sido cancelada.');
@@ -441,7 +430,6 @@ export default function NotificationScreen() {
               onError: (error: any) => {
                 Alert.alert('Error', error.message || 'No se pudo cancelar la solicitud');
               },
-              onSettled: () => setProcesandoAccion(false),
             });
           },
         },
@@ -453,7 +441,6 @@ export default function NotificationScreen() {
     const citaId = notif.relacionado_a || notif.datosExtra?.id_cita || notif.id;
     if (!citaId || procesandoAccion) return;
 
-    setProcesandoAccion(true);
     marcarRealizadaMutation.mutate(citaId, {
       onSuccess: () => {
         Alert.alert('Visita registrada', 'Ahora puedes decidir si autorizas al estudiante para rentar.');
@@ -463,7 +450,6 @@ export default function NotificationScreen() {
       onError: (error: any) => {
         Alert.alert('Error', error.message);
       },
-      onSettled: () => setProcesandoAccion(false),
     });
   };
 
@@ -471,7 +457,6 @@ export default function NotificationScreen() {
     const citaId = notif.relacionado_a || notif.datosExtra?.id_cita || notif.id;
     if (!citaId || procesandoAccion) return;
 
-    setProcesandoAccion(true);
     decisionMutation.mutate(
       { citaId, decision: aprobar ? 'APROBAR' : 'RECHAZAR' },
       {
@@ -488,46 +473,17 @@ export default function NotificationScreen() {
         onError: (error: any) => {
           Alert.alert('Error', error.message);
         },
-        onSettled: () => setProcesandoAccion(false),
       },
     );
   };
 
-  const onSubmitReporte = async (values: ReporteFormValues) => {
+  const onSubmitReporte = (values: ReporteFormValues) => {
     if (userRole === 'estudiante' && contactos.length === 0) {
       Alert.alert("Acceso Restringido", "Solo puedes enviar reportes si tienes una renta activa con un arrendador.");
       return;
     }
 
-    try {
-      const userName = await AsyncStorage.getItem('userName') || "Usuario";
-
-      const notifCreada = await crearNotificacion({
-        usuario_id: values.destinatario,
-        titulo: values.titulo,
-        mensaje: values.mensaje,
-        tipo: "REPORTE",
-        remitente_nombre: userName,
-      });
-
-      // Notificar en tiempo real vía WebSocket
-      socketService.emit('enviar_mensaje', {
-        id: notifCreada.id,
-        usuario_id: values.destinatario,
-        destinatario_id: values.destinatario,
-        titulo: values.titulo,
-        mensaje: values.mensaje,
-        remitente_nombre: userName,
-        tipo: "REPORTE"
-      });
-
-      Alert.alert("¡Enviado!", "Tu mensaje ha sido enviado exitosamente.");
-      resetReporteForm();
-      setModalFormularioVisible(false);
-      if(userId) cargarTodo();
-    } catch (error) {
-      Alert.alert("Error de conexión", "No se pudo conectar con el servidor.");
-    }
+    crearReporteMutation.mutate(values);
   };
 
   const enviarReporte = handleReporteSubmit(onSubmitReporte);
@@ -550,46 +506,17 @@ export default function NotificationScreen() {
   };
 
   const ejecutarBorrado = async () => {
-    try {
-      let currentId = userId || await AsyncStorage.getItem('userId');
-
-      if (!currentId) {
-        Alert.alert("Error", "No se pudo identificar al usuario.");
-        return;
-      }
-
-      // 1. Borrar notificaciones normales en el backend
-      const data = await eliminarNotificacionesVistas(currentId);
-
-      // 2. Ocultar citas finalizadas en el backend de forma persistente
-      await ocultarCitasFinalizadas();
-
-      const estadosFinales = ['RENTA_APROBADA', 'RECHAZADA', 'RENTA_RECHAZADA'];
-
-      setNotificaciones(prev => prev.filter(n => {
-        if (n.datosExtra?.id_cita) {
-          return !estadosFinales.includes(n.datosExtra.estado);
-        }
-        return !n.leida;
-      }));
-
-      refreshUnreadCount();
-      const cantidad = data.count !== undefined ? data.count : '';
-      mostrarTooltip(`¡Bandeja limpia! ${cantidad} eliminados.`);
-    } catch (error) { 
-      console.error("Error al borrar:", error);
-      Alert.alert("Error de conexión", "Revisa tu internet.");
+    const currentId = userId || await AsyncStorage.getItem('userId');
+    if (!currentId) {
+      Alert.alert("Error", "No se pudo identificar al usuario.");
+      return;
     }
+    vaciarMutation.mutate(currentId);
   };
 
-  const borrarIndividual = async (id: string) => {
-    try {
-      await eliminarNotificacion(id);
-      setNotificaciones(prev => prev.filter(n => n.id !== id));
-    } catch (error) { console.error(error); }
+  const borrarIndividual = (id: string) => {
+    eliminarMutation.mutate(id);
   };
-
-  const [tooltip, setTooltip] = useState({ visible: false, message: "" });
 
   const mostrarTooltip = (mensaje: string) => {
     setTooltip({ visible: true, message: mensaje });
@@ -597,46 +524,25 @@ export default function NotificationScreen() {
   };
 
   const marcarTodoVisto = async () => {
-    try {
-      let currentId = userId;
-      const token = await AsyncStorage.getItem('token');
+    let currentId = userId;
+    const token = await AsyncStorage.getItem('token');
 
-      if (!currentId && token) {
-        const parts = token.split('.');
-        if (parts.length === 3) {
-           const savedUserId = await AsyncStorage.getItem('userId');
-           if (savedUserId) {
-             currentId = savedUserId;
-           }
+    if (!currentId && token) {
+      const parts = token.split('.');
+      if (parts.length === 3) {
+        const savedUserId = await AsyncStorage.getItem('userId');
+        if (savedUserId) {
+          currentId = savedUserId;
         }
       }
-
-      if (!currentId) {
-        Alert.alert("Error", "No se pudo identificar al usuario.");
-        return;
-      }
-
-      const data = await marcarTodasNotificacionesVistas(currentId);
-
-      setNotificaciones(prev => prev.map(n => ({ ...n, leida: true })));
-
-      const idsCitasActuales = notificaciones
-        .filter(n => n.datosExtra?.id_cita)
-        .map(n => n.id);
-
-      if (idsCitasActuales.length > 0) {
-        const listaLeidasActualizada = [...new Set([...citasLeidas, ...idsCitasActuales])];
-        setCitasLeidas(listaLeidasActualizada);
-        await AsyncStorage.setItem('citas_leidas', JSON.stringify(listaLeidasActualizada));
-      }
-
-      refreshUnreadCount();
-      const cantidad = data.count !== undefined ? data.count : '';
-      mostrarTooltip(`¡Hecho! ${cantidad} marcados.`);
-    } catch (error) {
-      console.error("Error al marcar todo como visto:", error);
-      Alert.alert("Error de conexión", "Asegúrate de tener internet.");
     }
+
+    if (!currentId) {
+      Alert.alert("Error", "No se pudo identificar al usuario.");
+      return;
+    }
+
+    marcarTodoMutation.mutate(currentId);
   };
 
   // --- RENDERIZADOS ---
@@ -743,6 +649,10 @@ export default function NotificationScreen() {
           keyExtractor={(item, index) => item.id ? item.id.toString() : index.toString()}
           renderItem={renderNotificacion}
           showsVerticalScrollIndicator={false}
+          initialNumToRender={8}
+          maxToRenderPerBatch={8}
+          windowSize={5}
+          removeClippedSubviews={true}
           onEndReached={cargarMasNotificaciones}
           onEndReachedThreshold={0.4}
           refreshControl={
@@ -940,7 +850,10 @@ export default function NotificationScreen() {
                         if (inmuebleId) {
                           try {
                             const token = await AsyncStorage.getItem('token');
-                            const inmueble = await obtenerInmueble(Number(inmuebleId));
+                            const inmueble = await queryClient.fetchQuery({
+                              queryKey: queryKeys.inmuebles.detail(Number(inmuebleId)),
+                              queryFn: () => obtenerInmueble(Number(inmuebleId)),
+                            });
                             navigation.navigate("InmuebleScreen", { inmueble, token });
                           } catch {
                             Alert.alert("Info", "Ve al mapa y selecciona el inmueble para rentarlo.");

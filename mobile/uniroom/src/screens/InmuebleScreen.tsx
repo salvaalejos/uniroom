@@ -11,7 +11,7 @@ import AgendarCita from "./AgendarCita"
 import AsyncStorage from "@react-native-async-storage/async-storage"
 import { API_BASE_URL } from "../config"
 import { getMediaUri } from "../utils/getMediaUri"
-import { useQuery, useQueryClient } from "@tanstack/react-query"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { queryKeys } from "../query/keys"
 import Animated, {
     useSharedValue,
@@ -55,7 +55,6 @@ const InmuebleScreen = ({ visible: propVisible, onClose: propOnClose, inmueble: 
     const [modalTarifaVisible, setModalTarifaVisible] = useState(false)
     const [modalRentarVisible, setModalRentarVisible] = useState(false)
     const [modalCancelarCitaVisible, setModalCancelarCitaVisible] = useState(false)
-    const [cancelandoCita, setCancelandoCita] = useState(false)
 
     const { reduceMotion, springBouncy } = useMotionConfig()
     const chevronRot = useSharedValue(0)
@@ -83,15 +82,15 @@ const InmuebleScreen = ({ visible: propVisible, onClose: propOnClose, inmueble: 
     const idCitaPendiente = permisoData?.id_cita_pendiente ?? inmueble?.id_cita_pendiente ?? null
     const esCitaCancelable = tieneCitaPendiente && (!estadoCitaActual || estadoCitaActual === "PENDIENTE")
 
-    const handleCancelarCitaPendiente = async () => {
-        if (cancelandoCita || !inmueble?.id_inmueble) return
-        setCancelandoCita(true)
-        try {
+    const cancelarCitaMutation = useMutation({
+        mutationFn: async () => {
             if (idCitaPendiente) {
                 await cancelarCita(idCitaPendiente)
             } else {
                 await cancelarCitaPorInmueble(inmueble.id_inmueble)
             }
+        },
+        onSuccess: async () => {
             setModalCancelarCitaVisible(false)
             await refetchPermiso()
             queryClient.invalidateQueries({ queryKey: queryKeys.inmuebles.permiso(inmueble.id_inmueble) })
@@ -100,12 +99,17 @@ const InmuebleScreen = ({ visible: propVisible, onClose: propOnClose, inmueble: 
                 "Solicitud cancelada",
                 "Tu solicitud de cita pendiente fue cancelada. Ya puedes agendar una nueva visita si lo deseas."
             )
-        } catch (error: any) {
+        },
+        onError: (error: any) => {
             setModalCancelarCitaVisible(false)
             Alert.alert("Error", error.message || "No se pudo cancelar la solicitud de cita.")
-        } finally {
-            setCancelandoCita(false)
-        }
+        },
+    })
+    const cancelandoCita = cancelarCitaMutation.isPending
+
+    const handleCancelarCitaPendiente = () => {
+        if (cancelandoCita || !inmueble?.id_inmueble) return
+        cancelarCitaMutation.mutate()
     }
 
     const textoCitaPendiente =

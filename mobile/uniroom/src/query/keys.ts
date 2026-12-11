@@ -25,6 +25,7 @@ export const queryKeys = {
         list: (userId?: string) => ['citas', 'list', userId ?? 'me'] as const,
     },
     notificaciones: {
+        all: ['notificaciones'] as const,
         infinite: (userId: string) => ['notificaciones', 'infinite', userId] as const,
         unread: (userId: string) => ['notificaciones', 'unread', userId] as const,
         contactos: (userId: string) => ['notificaciones', 'contactos', userId] as const,

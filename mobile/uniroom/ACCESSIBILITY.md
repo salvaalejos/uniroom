@@ -12,7 +12,7 @@ Este documento describe las medidas de accesibilidad implementadas en la app mó
 - Área táctil mínima de 48 px mediante `minTouchTarget` en `src/ui/tokens.ts` y `hitSlop` en botones pequeños.
 
 ### Formularios
-- `react-hook-form` + `zod` en Login, Registro, Verificar correo, Olvidé mi contraseña, Restablecer contraseña, Editar perfil, Pago, Agendar cita, Calificación de renta, Calificación de estudiante y Nuevo reporte.
+- `react-hook-form` + `zod` en Login, Registro, Verificar correo, Olvidé mi contraseña, Restablecer contraseña, Editar perfil, Pago, Agendar cita, Calificación de renta, Calificación de estudiante, Nuevo reporte, Publicación/edición de inmueble y Filtros del mapa.
 - Mensajes de error asociados a cada campo con `accessibilityLiveRegion` en contenedores de error.
 - Foco automático al primer campo inválido tras enviar (`focus()` sobre refs).
 - Botones de envío bloqueados con estado `busy` mientras la petición está pendiente.
@@ -49,9 +49,8 @@ Este documento describe las medidas de accesibilidad implementadas en la app mó
 
 - No se ejecutaron pruebas manuales con lector de pantalla ni pruebas automatizadas de accesibilidad en este entorno; las pruebas manuales de la sección anterior quedan pendientes.
 - No se ejecutan pruebas automatizadas de accesibilidad (por ejemplo, `eslint-plugin-react-native-a11y` o Appium); la verificación es manual.
-- `Upload_Renta.tsx` conserva su asistente de publicación con estado local y validación manual; no se migró a RHF/Zod para evitar regresiones en el flujo de medios, mapa y calendario.
-- `FiltrosModal.tsx` funciona como panel de filtros (no como formulario validado); sus campos numéricos no usan RHF.
+- `Upload_Renta.tsx` y `FiltrosModal.tsx` usan RHF/Zod y enfocan el primer campo inválido al enviar; la validación de medios, mapa y horarios conserva sus reglas de negocio.
 - El tamaño de texto sigue escalando con la configuración del sistema, pero algunos estilos usan tamaños fijos y pueden truncarse en tamaños de fuente muy grandes.
-- Los modales nativos de `react-native` no usan el elemento HTML `<dialog>`; `useWebModalA11y` implementa cierre con Escape, foco inicial, trampa de Tab y restauración del foco en web, y `accessibilityViewIsModal` delimita el contexto en iOS.
+- Los modales nativos de `react-native` no usan el elemento HTML `<dialog>`; `useWebModalA11y` implementa cierre con Escape, foco inicial, trampa de Tab y restauración del foco en web, y `accessibilityViewIsModal` delimita el contexto en iOS. Se aplica en los modales de notificaciones, `ConfirmModal`, `FiltrosModal` y la galería de `HomeScreen`.
 - No se ejecutaron pruebas manuales con lector de pantalla en una matriz de dispositivos; quedan pendientes.
 - No se garantiza contraste AA en todos los estados hover/pressed de web; los colores base sí fueron revisados.
